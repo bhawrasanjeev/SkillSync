@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+client/dist/
+dist/
+build/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*serviceAccount*.json
+*firebase-adminsdk*.json
+SkillSync-documentation/*
+# Logs and runtime
+*.log
+npm-debug.log*
+.npm/
+
+# OS and editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
