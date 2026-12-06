@@ -3,11 +3,24 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { requestIdMiddleware } from './middleware/requestId.js';
 import { createCsrfOriginMiddleware } from './middleware/csrfOrigin.js';
-import { createAuthRateLimiters } from './middleware/rateLimiter.js';
+import {
+  createAuthRateLimiters,
+  createConcurrentUploadLimiter,
+  createFileDeliveryRateLimiter,
+  createUploadRateLimiter,
+  createYouTubePreviewRateLimiter,
+} from './middleware/rateLimiter.js';
 import { createAuthenticateMiddleware } from './middleware/authenticate.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { createHealthRouter } from './routes/healthRoutes.js';
 import { createAuthRouter } from './routes/authRoutes.js';
+import { createDiscoveryRouter } from './routes/discoveryRoutes.js';
+import { createEnrollmentRouter } from './routes/enrollmentRoutes.js';
+import { createRoadmapRouter } from './routes/roadmapRoutes.js';
+import { createProgressRouter } from './routes/progressRoutes.js';
+import { createTopicRouter } from './routes/topicRoutes.js';
+import { createAdminRouter } from './routes/adminRoutes.js';
+import { createResourceRouter } from './routes/resourceRoutes.js';
 import { createAuthService } from './services/authService.js';
 
 /**
@@ -17,6 +30,18 @@ export function createApp({
   config,
   checkDbHealth,
   userRepo = null,
+  discoveryService = null,
+  enrollmentService = null,
+  roadmapService = null,
+  progressService = null,
+  topicService = null,
+  adminInventoryService = null,
+  adminResourceService = null,
+  resourceDeliveryService = null,
+  youtubePreviewRateOptions = undefined,
+  uploadRateOptions = undefined,
+  concurrentUploadOptions = undefined,
+  fileDeliveryRateOptions = undefined,
   rateLimitOptions = undefined,
   getNow = () => new Date(),
   adminInactivityMs = undefined,
@@ -58,6 +83,91 @@ export function createApp({
         authRateLimiters,
       }),
     );
+
+    if (discoveryService) {
+      app.use(
+        '/api/v1',
+        createDiscoveryRouter({
+          discoveryService,
+          authenticateSession,
+        }),
+      );
+    }
+
+    if (enrollmentService) {
+      app.use(
+        '/api/v1',
+        createEnrollmentRouter({
+          enrollmentService,
+          authenticateSession,
+        }),
+      );
+    }
+
+    if (roadmapService) {
+      app.use(
+        '/api/v1',
+        createRoadmapRouter({
+          roadmapService,
+          authenticateSession,
+        }),
+      );
+    }
+
+    if (progressService) {
+      app.use(
+        '/api/v1',
+        createProgressRouter({
+          progressService,
+          authenticateSession,
+        }),
+      );
+    }
+
+    if (topicService) {
+      app.use(
+        '/api/v1',
+        createTopicRouter({
+          topicService,
+          authenticateSession,
+        }),
+      );
+    }
+
+    if (adminInventoryService || adminResourceService) {
+      const youtubePreviewRateLimiter = adminResourceService
+        ? createYouTubePreviewRateLimiter(youtubePreviewRateOptions)
+        : null;
+      const uploadRateLimiter = adminResourceService
+        ? createUploadRateLimiter(uploadRateOptions)
+        : null;
+      const concurrentUploadLimiter = adminResourceService
+        ? createConcurrentUploadLimiter(concurrentUploadOptions)
+        : null;
+      app.use(
+        '/api/v1/admin',
+        createAdminRouter({
+          adminInventoryService,
+          adminResourceService,
+          youtubePreviewRateLimiter,
+          uploadRateLimiter,
+          concurrentUploadLimiter,
+          authenticateSession,
+        }),
+      );
+    }
+
+    if (resourceDeliveryService) {
+      const fileDeliveryRateLimiter = createFileDeliveryRateLimiter(fileDeliveryRateOptions);
+      app.use(
+        '/api/v1',
+        createResourceRouter({
+          resourceDeliveryService,
+          authenticateSession,
+          fileDeliveryRateLimiter,
+        }),
+      );
+    }
   }
 
   app.use('/api/v1', notFoundHandler);

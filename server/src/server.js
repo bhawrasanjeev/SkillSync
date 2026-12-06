@@ -2,7 +2,39 @@ import 'dotenv/config';
 import { loadConfig } from './config/env.js';
 import { checkDbHealth, closeDb, connectDb } from './config/db.js';
 import { createUserRepository, ensureUsersCollection } from './models/userModel.js';
+import { ensureCategoriesCollection } from './models/categoryModel.js';
+import { ensureTopicsCollection } from './models/topicModel.js';
+import { ensureCareersCollection } from './models/careerModel.js';
+import { createEnrollmentRepository, ensureEnrollmentsCollection } from './models/enrollmentModel.js';
+import { ensureRoadmapsCollection } from './models/roadmapModel.js';
+import { createResourceRepository, ensureResourcesCollection } from './models/resourceModel.js';
+import {
+  createTopicProgressRepository,
+  ensureTopicProgressCollection,
+} from './models/topicProgressModel.js';
+import { createDiscoveryRepository } from './repositories/discoveryRepository.js';
+import { createDiscoveryService } from './services/discoveryService.js';
+import { createEnrollmentService } from './services/enrollmentService.js';
+import { createRoadmapService } from './services/roadmapService.js';
+import { createProgressService } from './services/progressService.js';
+import { createTopicService } from './services/topicService.js';
+import { createAdminInventoryService } from './services/adminInventoryService.js';
+import { createYouTubeService } from './services/youtubeService.js';
+import { createCloudinaryService } from './services/cloudinaryService.js';
+import { createAdminResourceService } from './services/adminResourceService.js';
+import { createResourceDeliveryService } from './services/resourceDeliveryService.js';
 import { createApp } from './app.js';
+
+async function ensureBaseCollections(db) {
+  await ensureUsersCollection(db);
+  await ensureCategoriesCollection(db);
+  await ensureTopicsCollection(db);
+  await ensureCareersCollection(db);
+  await ensureEnrollmentsCollection(db);
+  await ensureRoadmapsCollection(db);
+  await ensureTopicProgressCollection(db);
+  await ensureResourcesCollection(db);
+}
 
 /**
  * Create a graceful shutdown handler for SIGINT and SIGTERM.
@@ -52,8 +84,22 @@ export function createShutdownHandler({
 export async function startServer({
   envSource = process.env,
   connect = connectDb,
-  ensureCollections = ensureUsersCollection,
+  ensureCollections = ensureBaseCollections,
   buildUserRepo = createUserRepository,
+  buildDiscoveryRepo = createDiscoveryRepository,
+  buildEnrollmentRepo = createEnrollmentRepository,
+  buildTopicProgressRepo = createTopicProgressRepository,
+  buildResourceRepo = createResourceRepository,
+  buildDiscoveryService = createDiscoveryService,
+  buildEnrollmentService = createEnrollmentService,
+  buildRoadmapService = createRoadmapService,
+  buildProgressService = createProgressService,
+  buildTopicService = createTopicService,
+  buildAdminInventoryService = createAdminInventoryService,
+  buildYouTubeService = createYouTubeService,
+  buildCloudinaryService = createCloudinaryService,
+  buildAdminResourceService = createAdminResourceService,
+  buildResourceDeliveryService = createResourceDeliveryService,
   checkHealth = checkDbHealth,
   closeDatabase = closeDb,
   logger = console,
@@ -62,8 +108,71 @@ export async function startServer({
   const { db } = await connect(config);
   await ensureCollections(db);
   const userRepo = buildUserRepo(db);
+  const discoveryRepo = buildDiscoveryRepo(db);
+  const enrollmentRepo = buildEnrollmentRepo(db);
+  const topicProgressRepo = buildTopicProgressRepo(db);
+  const resourceRepo = buildResourceRepo(db);
+  const discoveryService = buildDiscoveryService({ discoveryRepo });
+  const enrollmentService = buildEnrollmentService({
+    enrollmentRepo,
+    discoveryRepo,
+    topicProgressRepo,
+  });
+  const roadmapService = buildRoadmapService({
+    discoveryRepo,
+    enrollmentRepo,
+    topicProgressRepo,
+  });
+  const progressService = buildProgressService({
+    topicProgressRepo,
+    enrollmentRepo,
+    discoveryRepo,
+  });
+  const topicService = buildTopicService({
+    discoveryRepo,
+    enrollmentRepo,
+    topicProgressRepo,
+    resourceRepo,
+  });
+  const adminInventoryService = buildAdminInventoryService({
+    discoveryRepo,
+    resourceRepo,
+  });
+  const youtubeService = buildYouTubeService({
+    apiKey: config.youtubeApiKey,
+    timeoutMs: config.youtubeTimeoutMs,
+  });
+  const cloudinaryService = buildCloudinaryService({
+    cloudName: config.cloudinaryCloudName,
+    apiKey: config.cloudinaryApiKey,
+    apiSecret: config.cloudinaryApiSecret,
+    env: config.cloudinaryEnv,
+    timeoutMs: config.cloudinaryTimeoutMs,
+  });
+  const adminResourceService = buildAdminResourceService({
+    resourceRepo,
+    youtubeService,
+    cloudinaryService,
+  });
+  const resourceDeliveryService = buildResourceDeliveryService({
+    resourceRepo,
+    discoveryRepo,
+    cloudinaryService,
+  });
 
-  const app = createApp({ config, checkDbHealth: checkHealth, userRepo });
+  const app = createApp({
+    config,
+    checkDbHealth: checkHealth,
+    userRepo,
+    discoveryService,
+    enrollmentService,
+    roadmapService,
+    progressService,
+    topicService,
+    adminInventoryService,
+    adminResourceService,
+    resourceDeliveryService,
+  });
 
   const server = await new Promise((resolve, reject) => {
     const listener = app.listen(config.port, () => resolve(listener));

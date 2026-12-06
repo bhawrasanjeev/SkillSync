@@ -50,3 +50,126 @@ export function createAuthRateLimiters({
 
   return [ipLimiter, accountAndIpLimiter];
 }
+
+/**
+ * Create bounded rate limiter for YouTube Data API v3 metadata preview calls.
+ */
+export function createYouTubePreviewRateLimiter({
+  windowMs = 60 * 1000,
+  maxRequests = 20,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    limit: maxRequests,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const ipKey = normalizeIp(req.ip);
+      const userId = req.user?.id || 'anonymous';
+      return `yt:${userId}:${ipKey}`;
+    },
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many YouTube metadata requests. Please wait a moment and try again.',
+          requestId: req.requestId,
+        },
+      });
+    },
+  });
+}
+
+/**
+ * Create bounded rate limiter for admin PDF and image upload / replacement requests.
+ */
+export function createUploadRateLimiter({
+  windowMs = 60 * 1000,
+  maxRequests = 20,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    limit: maxRequests,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const ipKey = normalizeIp(req.ip);
+      const userId = req.user?.id || 'anonymous';
+      return `upload:${userId}:${ipKey}`;
+    },
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many file upload requests. Please wait a moment and try again.',
+          requestId: req.requestId,
+        },
+      });
+    },
+  });
+}
+
+/**
+ * Create bounded rate limiter for authorized resource file streaming.
+ */
+export function createFileDeliveryRateLimiter({
+  windowMs = 60 * 1000,
+  maxRequests = 60,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    limit: maxRequests,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const ipKey = normalizeIp(req.ip);
+      const userId = req.user?.id || 'anonymous';
+      return `file:${userId}:${ipKey}`;
+    },
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many file download requests. Please slow down and try again.',
+          requestId: req.requestId,
+        },
+      });
+    },
+  });
+}
+
+/**
+ * Enforce a bounded global concurrent multipart upload limit across all requests
+ * to keep in-memory upload buffers bounded and protect provider concurrency.
+ */
+export function createConcurrentUploadLimiter({ maxConcurrent = 3 } = {}) {
+  const limit = Number.isInteger(maxConcurrent) && maxConcurrent >= 1 ? maxConcurrent : 3;
+  let activeUploads = 0;
+
+  return (req, res, next) => {
+    if (activeUploads >= limit) {
+      res.setHeader('Retry-After', '5');
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many concurrent file uploads in progress. Please retry shortly.',
+          requestId: req.requestId,
+        },
+      });
+      return;
+    }
+
+    activeUploads += 1;
+    let released = false;
+    const release = () => {
+      if (!released) {
+        released = true;
+        activeUploads = Math.max(0, activeUploads - 1);
+      }
+    };
+
+    res.once('finish', release);
+    res.once('close', release);
+    next();
+  };
+}

@@ -84,6 +84,10 @@
   align-items: start;
 }
 
+.ss-admin-layout__main {
+  min-width: 0;
+}
+
 .ss-admin-layout__main:focus {
   outline: none;
 }
@@ -100,6 +104,6 @@
 
 @media (min-width: 900px) {
   .ss-admin-layout__body {
-    grid-template-columns: 240px 1fr;
+    grid-template-columns: 240px minmax(0, 1fr);
   }
 }

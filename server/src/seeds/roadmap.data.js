@@ -1,0 +1,120 @@
+/**
+ * Versioned v1 launch roadmap DAG definitions for the 4 approved SkillSync careers.
+ * Every node uses an approved canonical topic ID (29-topic library) with requirement: 'required'.
+ */
+
+export const LAUNCH_ROADMAPS = [
+  {
+    careerSlug: 'full-stack-developer',
+    version: 1,
+    nodes: [
+      { nodeId: 'fs-git', topicId: 'git-basics', requirement: 'required', displayOrder: 1, x: 120, y: 80, groupLabel: 'Foundations' },
+      { nodeId: 'fs-html-css', topicId: 'web-html-css', requirement: 'required', displayOrder: 2, x: 360, y: 80, groupLabel: 'Frontend' },
+      { nodeId: 'fs-javascript', topicId: 'web-javascript', requirement: 'required', displayOrder: 3, x: 360, y: 200, groupLabel: 'Frontend' },
+      { nodeId: 'fs-http-api', topicId: 'http-api-basics', requirement: 'required', displayOrder: 4, x: 120, y: 200, groupLabel: 'Web Core' },
+      { nodeId: 'fs-react', topicId: 'react-fundamentals', requirement: 'required', displayOrder: 5, x: 360, y: 320, groupLabel: 'Frontend' },
+      { nodeId: 'fs-express', topicId: 'express-rest', requirement: 'required', displayOrder: 6, x: 120, y: 320, groupLabel: 'Backend' },
+      { nodeId: 'fs-mongodb', topicId: 'mongodb-crud', requirement: 'required', displayOrder: 7, x: 120, y: 440, groupLabel: 'Database' },
+      { nodeId: 'fs-auth', topicId: 'web-auth-basics', requirement: 'required', displayOrder: 8, x: 120, y: 560, groupLabel: 'Security' },
+      { nodeId: 'fs-docker', topicId: 'docker-basics', requirement: 'required', displayOrder: 9, x: 120, y: 680, groupLabel: 'Deployment' },
+      { nodeId: 'fs-project', topicId: 'full-stack-project', requirement: 'required', displayOrder: 10, x: 240, y: 800, groupLabel: 'Capstone' },
+    ],
+    edges: [
+      { fromNodeId: 'fs-git', toNodeId: 'fs-html-css' },
+      { fromNodeId: 'fs-git', toNodeId: 'fs-http-api' },
+      { fromNodeId: 'fs-html-css', toNodeId: 'fs-javascript' },
+      { fromNodeId: 'fs-javascript', toNodeId: 'fs-react' },
+      { fromNodeId: 'fs-javascript', toNodeId: 'fs-express' },
+      { fromNodeId: 'fs-http-api', toNodeId: 'fs-react' },
+      { fromNodeId: 'fs-http-api', toNodeId: 'fs-express' },
+      { fromNodeId: 'fs-express', toNodeId: 'fs-mongodb' },
+      { fromNodeId: 'fs-mongodb', toNodeId: 'fs-auth' },
+      { fromNodeId: 'fs-react', toNodeId: 'fs-project' },
+      { fromNodeId: 'fs-auth', toNodeId: 'fs-docker' },
+      { fromNodeId: 'fs-docker', toNodeId: 'fs-project' },
+    ],
+  },
+  {
+    careerSlug: 'genai-llm-engineer',
+    version: 1,
+    nodes: [
+      { nodeId: 'ga-python', topicId: 'python-basics', requirement: 'required', displayOrder: 1, x: 120, y: 80, groupLabel: 'Foundations' },
+      { nodeId: 'ga-git', topicId: 'git-basics', requirement: 'required', displayOrder: 2, x: 360, y: 80, groupLabel: 'Foundations' },
+      { nodeId: 'ga-http-api', topicId: 'http-api-basics', requirement: 'required', displayOrder: 3, x: 120, y: 200, groupLabel: 'Web & APIs' },
+      { nodeId: 'ga-llm-fund', topicId: 'llm-fundamentals', requirement: 'required', displayOrder: 4, x: 360, y: 200, groupLabel: 'LLM Core' },
+      { nodeId: 'ga-llm-prompt', topicId: 'llm-prompting', requirement: 'required', displayOrder: 5, x: 120, y: 320, groupLabel: 'Model APIs & Agents' },
+      { nodeId: 'ga-semantic', topicId: 'semantic-retrieval', requirement: 'required', displayOrder: 6, x: 360, y: 320, groupLabel: 'Retrieval' },
+      { nodeId: 'ga-rag', topicId: 'rag-basics', requirement: 'required', displayOrder: 7, x: 240, y: 440, groupLabel: 'RAG Systems' },
+      { nodeId: 'ga-eval', topicId: 'llm-evaluation', requirement: 'required', displayOrder: 8, x: 240, y: 560, groupLabel: 'Quality & Safety' },
+      { nodeId: 'ga-project', topicId: 'rag-project', requirement: 'required', displayOrder: 9, x: 240, y: 680, groupLabel: 'Capstone' },
+    ],
+    edges: [
+      { fromNodeId: 'ga-python', toNodeId: 'ga-llm-fund' },
+      { fromNodeId: 'ga-python', toNodeId: 'ga-http-api' },
+      { fromNodeId: 'ga-git', toNodeId: 'ga-llm-fund' },
+      { fromNodeId: 'ga-http-api', toNodeId: 'ga-llm-prompt' },
+      { fromNodeId: 'ga-llm-fund', toNodeId: 'ga-llm-prompt' },
+      { fromNodeId: 'ga-llm-fund', toNodeId: 'ga-semantic' },
+      { fromNodeId: 'ga-llm-prompt', toNodeId: 'ga-rag' },
+      { fromNodeId: 'ga-semantic', toNodeId: 'ga-rag' },
+      { fromNodeId: 'ga-rag', toNodeId: 'ga-eval' },
+      { fromNodeId: 'ga-eval', toNodeId: 'ga-project' },
+    ],
+  },
+  {
+    careerSlug: 'devops-engineer',
+    version: 1,
+    nodes: [
+      { nodeId: 'do-linux', topicId: 'linux-shell-basics', requirement: 'required', displayOrder: 1, x: 120, y: 80, groupLabel: 'Systems' },
+      { nodeId: 'do-git', topicId: 'git-basics', requirement: 'required', displayOrder: 2, x: 360, y: 80, groupLabel: 'Foundations' },
+      { nodeId: 'do-http-api', topicId: 'http-api-basics', requirement: 'required', displayOrder: 3, x: 120, y: 200, groupLabel: 'Web & APIs' },
+      { nodeId: 'do-network', topicId: 'deployment-networking', requirement: 'required', displayOrder: 4, x: 120, y: 320, groupLabel: 'Cloud & Networking' },
+      { nodeId: 'do-docker', topicId: 'docker-basics', requirement: 'required', displayOrder: 5, x: 360, y: 200, groupLabel: 'Containers' },
+      { nodeId: 'do-ci', topicId: 'ci-pipelines', requirement: 'required', displayOrder: 6, x: 360, y: 320, groupLabel: 'CI/CD' },
+      { nodeId: 'do-deploy', topicId: 'container-deployment', requirement: 'required', displayOrder: 7, x: 120, y: 440, groupLabel: 'Infrastructure' },
+      { nodeId: 'do-obs', topicId: 'observability-basics', requirement: 'required', displayOrder: 8, x: 120, y: 560, groupLabel: 'Operations' },
+      { nodeId: 'do-project', topicId: 'devops-project', requirement: 'required', displayOrder: 9, x: 240, y: 680, groupLabel: 'Capstone' },
+    ],
+    edges: [
+      { fromNodeId: 'do-linux', toNodeId: 'do-network' },
+      { fromNodeId: 'do-linux', toNodeId: 'do-docker' },
+      { fromNodeId: 'do-git', toNodeId: 'do-ci' },
+      { fromNodeId: 'do-http-api', toNodeId: 'do-network' },
+      { fromNodeId: 'do-network', toNodeId: 'do-deploy' },
+      { fromNodeId: 'do-docker', toNodeId: 'do-ci' },
+      { fromNodeId: 'do-docker', toNodeId: 'do-deploy' },
+      { fromNodeId: 'do-ci', toNodeId: 'do-deploy' },
+      { fromNodeId: 'do-ci', toNodeId: 'do-project' },
+      { fromNodeId: 'do-deploy', toNodeId: 'do-obs' },
+      { fromNodeId: 'do-obs', toNodeId: 'do-project' },
+    ],
+  },
+  {
+    careerSlug: 'data-analyst',
+    version: 1,
+    nodes: [
+      { nodeId: 'da-sheets', topicId: 'spreadsheet-analysis', requirement: 'required', displayOrder: 1, x: 120, y: 80, groupLabel: 'Foundations' },
+      { nodeId: 'da-sql', topicId: 'sql-basics', requirement: 'required', displayOrder: 2, x: 120, y: 200, groupLabel: 'Databases' },
+      { nodeId: 'da-git', topicId: 'git-basics', requirement: 'required', displayOrder: 3, x: 360, y: 80, groupLabel: 'Workflow' },
+      { nodeId: 'da-python', topicId: 'python-basics', requirement: 'required', displayOrder: 4, x: 360, y: 200, groupLabel: 'Programming' },
+      { nodeId: 'da-pandas', topicId: 'data-cleaning-pandas', requirement: 'required', displayOrder: 5, x: 360, y: 320, groupLabel: 'Data Wrangling' },
+      { nodeId: 'da-stats', topicId: 'descriptive-statistics', requirement: 'required', displayOrder: 6, x: 120, y: 320, groupLabel: 'Statistics' },
+      { nodeId: 'da-viz', topicId: 'data-visualization', requirement: 'required', displayOrder: 7, x: 240, y: 440, groupLabel: 'BI & Visualization' },
+      { nodeId: 'da-project', topicId: 'data-analysis-project', requirement: 'required', displayOrder: 8, x: 240, y: 560, groupLabel: 'Capstone' },
+    ],
+    edges: [
+      { fromNodeId: 'da-sheets', toNodeId: 'da-sql' },
+      { fromNodeId: 'da-sheets', toNodeId: 'da-stats' },
+      { fromNodeId: 'da-git', toNodeId: 'da-python' },
+      { fromNodeId: 'da-sql', toNodeId: 'da-pandas' },
+      { fromNodeId: 'da-python', toNodeId: 'da-pandas' },
+      { fromNodeId: 'da-pandas', toNodeId: 'da-viz' },
+      { fromNodeId: 'da-stats', toNodeId: 'da-viz' },
+      { fromNodeId: 'da-viz', toNodeId: 'da-project' },
+    ],
+  },
+];
+
+export function getLaunchRoadmapBySlug(careerSlug) {
+  return LAUNCH_ROADMAPS.find((item) => item.careerSlug === careerSlug) || null;
+}

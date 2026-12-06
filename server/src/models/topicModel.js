@@ -17,9 +17,9 @@ export const TOPICS_JSON_SCHEMA = {
   properties: {
     _id: {
       bsonType: 'string',
-      minLength: 3,
-      maxLength: 64,
-      pattern: '^TOP-[A-Z0-9-]+$',
+      minLength: 2,
+      maxLength: 80,
+      pattern: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
     },
     title: { bsonType: 'string', minLength: 2, maxLength: 120 },
     scopeSummary: { bsonType: 'string', minLength: 5, maxLength: 300 },
@@ -37,7 +37,7 @@ function normalizeScope(text) {
 
 /**
  * Idempotently configure topics schema validation and indexes.
- * Uses stable canonical string IDs directly as _id without redundant slug/canonicalId fields.
+ * Uses lowercase kebab-case canonical string IDs directly as _id without redundant slug/canonicalId fields.
  */
 export async function ensureTopicsCollection(db) {
   const existing = await db.listCollections({ name: TOPICS_COLLECTION }).toArray();

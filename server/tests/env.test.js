@@ -13,7 +13,26 @@ describe('loadConfig', () => {
     assert.equal(config.clientOrigin, 'http://localhost:5173');
     assert.equal(config.dbConnectTimeoutMs, 5000);
     assert.equal(config.sessionCookieName, 'skillsync_session');
+    assert.equal(config.cloudinaryEnv, 'development');
     assert.equal(Object.isFrozen(config), true);
+  });
+
+  it('normalizes valid CLOUDINARY_ENV and rejects malformed deployment namespace values', () => {
+    const custom = loadConfig({
+      MONGODB_URI: 'mongodb://127.0.0.1:27017/skillsync_test',
+      NODE_ENV: 'production',
+      CLOUDINARY_ENV: 'Prod-Main_01',
+    });
+    assert.equal(custom.cloudinaryEnv, 'prod-main_01');
+
+    assert.throws(
+      () =>
+        loadConfig({
+          MONGODB_URI: 'mongodb://127.0.0.1:27017/skillsync_test',
+          CLOUDINARY_ENV: 'bad/slash/env',
+        }),
+      /CLOUDINARY_ENV must be 2-32 lowercase/,
+    );
   });
 
   it('throws when MONGODB_URI is missing', () => {

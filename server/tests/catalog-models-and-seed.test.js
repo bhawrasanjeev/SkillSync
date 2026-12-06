@@ -11,6 +11,11 @@ import { TOPICS_COLLECTION, ensureTopicsCollection } from '../src/models/topicMo
 import { CAREERS_COLLECTION, ensureCareersCollection } from '../src/models/careerModel.js';
 import { validateCurriculumBundle } from '../src/seeds/curriculumValidator.js';
 import { seedCurriculumCatalog } from '../src/seeds/curriculumRunner.js';
+import {
+  PLANNED_ROADMAP_TOPIC_MAP,
+  getCurriculumBundle,
+  summarizeCurriculumDurations,
+} from '../src/seeds/curriculum.data.js';
 
 const MONGOD_BIN = process.env.TEST_MONGOD_BIN || '/opt/homebrew/bin/mongod';
 const MONGOD_AVAILABLE = fs.existsSync(MONGOD_BIN);
@@ -43,10 +48,10 @@ const SAMPLE_TEST_BUNDLE = {
   ],
   topics: [
     {
-      _id: 'TOP-SAMPLE-GIT',
+      _id: 'sample-git',
       title: 'Sample Git Basics',
       scopeSummary: 'Version control basics with branches and pull requests',
-      description: 'Test topic fixture for canonical string _id and integer minutes.',
+      description: 'Test topic fixture for lowercase canonical string _id and integer minutes.',
       level: 'Beginner',
       estimatedMinutes: 360,
     },
@@ -67,7 +72,7 @@ const SAMPLE_TEST_BUNDLE = {
   ],
 };
 
-describe('05A catalog models, validation, indexes, and seed infrastructure', { skip: !MONGOD_AVAILABLE }, () => {
+describe('05A catalog models, validation, indexes, and 29-topic curriculum seed', { skip: !MONGOD_AVAILABLE }, () => {
   let mongodProc;
   let client;
   let db;
@@ -100,20 +105,20 @@ describe('05A catalog models, validation, indexes, and seed infrastructure', { s
     if (dbDir) fs.rmSync(dbDir, { recursive: true, force: true });
   });
 
-  it('enforces native MongoDB $jsonSchema validators and unique indexes across categories, topics, and careers', async () => {
+  it('enforces lowercase kebab-case topic _id, strict $jsonSchema, and unique indexes', async () => {
     const catIndexes = await db.collection(CATEGORIES_COLLECTION).indexes();
     assert.equal(catIndexes.find((i) => i.name === 'uniq_categories_slug')?.unique, true);
 
     const careerIndexes = await db.collection(CAREERS_COLLECTION).indexes();
     assert.equal(careerIndexes.find((i) => i.name === 'uniq_careers_slug')?.unique, true);
 
-    // Reject invalid topic _id or extra fields (like redundant canonicalId)
+    // Reject uppercase/legacy TOP- topic _id format
     await assert.rejects(() =>
       db.collection(TOPICS_COLLECTION).insertOne({
-        _id: 'invalid-id',
+        _id: 'TOP-INVALID-UPPERCASE',
         title: 'Bad Topic',
-        scopeSummary: 'Invalid scope summary',
-        description: 'Should fail pattern validation.',
+        scopeSummary: 'Uppercase pattern should fail schema validation',
+        description: 'Should fail lowercase kebab-case validation.',
         level: 'Beginner',
         estimatedMinutes: 60,
         createdAt: new Date(),
@@ -121,10 +126,11 @@ describe('05A catalog models, validation, indexes, and seed infrastructure', { s
       }),
     );
 
+    // Reject redundant canonicalId/slug extra fields
     await assert.rejects(() =>
       db.collection(TOPICS_COLLECTION).insertOne({
-        _id: 'TOP-EXTRA-FIELD',
-        canonicalId: 'TOP-EXTRA-FIELD',
+        _id: 'extra-field-topic',
+        canonicalId: 'extra-field-topic',
         title: 'Bad Topic',
         scopeSummary: 'Extra field rejected',
         description: 'Should fail additionalProperties: false.',
@@ -156,100 +162,186 @@ describe('05A catalog models, validation, indexes, and seed infrastructure', { s
     );
   });
 
-  it('validates curriculum reference integrity before writing anything to MongoDB', () => {
+  it('validates category, topic, and roadmapTopicMap reference integrity before any DB write', () => {
+    const validBundle = getCurriculumBundle();
+    const checked = validateCurriculumBundle(validBundle);
+    assert.equal(checked.categories.length, 4);
+    assert.equal(checked.topics.length, 29);
+    assert.equal(checked.careers.length, 4);
+
     assert.throws(
       () =>
         validateCurriculumBundle({
           categories: SAMPLE_TEST_BUNDLE.categories,
           topics: SAMPLE_TEST_BUNDLE.topics,
-          careers: [
-            {
-              ...SAMPLE_TEST_BUNDLE.careers[0],
-              categorySlug: 'missing-category',
-            },
-          ],
+          careers: [{ ...SAMPLE_TEST_BUNDLE.careers[0], categorySlug: 'missing-category' }],
         }),
       /references unknown categorySlug/,
     );
+
+    assert.throws(
+      () =>
+        validateCurriculumBundle({
+          ...validBundle,
+          topics: [{ ...validBundle.topics[0], _id: 'TOP-BAD-ID' }, ...validBundle.topics.slice(1)],
+        }),
+      /must match \^\[a-z0-9\]/,
+    );
+
+    assert.throws(
+      () =>
+        validateCurriculumBundle({
+          ...validBundle,
+          roadmapTopicMap: {
+            ...validBundle.roadmapTopicMap,
+            'full-stack-developer': [...validBundle.roadmapTopicMap['full-stack-developer'], 'missing-topic'],
+          },
+        }),
+      /references unknown topic ID/,
+    );
   });
 
-  it('seeds idempotently, keeps careers unpublished by default, and preserves existing publishedRoadmapId', async () => {
-    const first = await seedCurriculumCatalog({ db, bundle: SAMPLE_TEST_BUNDLE });
-    assert.deepEqual(first, { categoriesCount: 1, topicsCount: 1, careersCount: 1 });
+  it('seeds finalized 4 categories, 4 unpublished careers, and 29 canonical topics cleanly into isolated MongoDB', async () => {
+    const bundle = getCurriculumBundle();
+    const result = await seedCurriculumCatalog({ db, bundle });
+    assert.deepEqual(result, { categoriesCount: 4, topicsCount: 29, careersCount: 4 });
 
-    const seededTopic = await db.collection(TOPICS_COLLECTION).findOne({ _id: 'TOP-SAMPLE-GIT' });
-    assert.equal(seededTopic._id, 'TOP-SAMPLE-GIT');
-    assert.equal(seededTopic.estimatedMinutes, 360);
+    const categories = await db.collection(CATEGORIES_COLLECTION).find({}).sort({ sortOrder: 1 }).toArray();
+    const careers = await db.collection(CAREERS_COLLECTION).find({}).toArray();
+    const topics = await db.collection(TOPICS_COLLECTION).find({}).toArray();
 
-    const seededCareer = await db.collection(CAREERS_COLLECTION).findOne({ slug: 'sample-fullstack' });
-    assert.equal(seededCareer.publishedRoadmapId, null);
+    assert.equal(categories.length, 4);
+    assert.deepEqual(
+      categories.map((c) => c.slug),
+      ['web-development', 'artificial-intelligence', 'cloud-and-devops', 'data-science-and-analytics'],
+    );
+    assert.equal(categories.every((c) => c.published === undefined), true);
 
-    // Simulate an admin/review publishing a roadmap reference
-    const reviewedRoadmapId = new ObjectId();
+    assert.equal(careers.length, 4);
+    for (const career of careers) {
+      // No accidental student visibility: publishedRoadmapId stays null until roadmap authoring
+      assert.equal(career.publishedRoadmapId, null);
+      assert.equal(career.published, undefined);
+      assert.equal(career.manuallyUnpublished, undefined);
+      assert.equal(career.estimatedTotalHours, undefined);
+      assert.ok(career.onboarding.prerequisites.length >= 1);
+      assert.ok(career.onboarding.requiredTools.length >= 1);
+      assert.ok(career.onboarding.howToFollow.length >= 10);
+    }
+
+    assert.equal(topics.length, 29);
+    const topicIds = new Set(topics.map((t) => t._id));
+    assert.equal(topicIds.size, 29);
+    for (const topic of topics) {
+      assert.match(topic._id, /^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+      assert.equal(topic.canonicalId, undefined);
+      assert.equal(topic.slug, undefined);
+      assert.equal(Number.isInteger(topic.estimatedMinutes), true);
+      assert.ok(topic.estimatedMinutes >= 60);
+    }
+
+    // Verify exact required topic counts and shared topic relationships
+    assert.equal(PLANNED_ROADMAP_TOPIC_MAP['full-stack-developer'].length, 10);
+    assert.equal(PLANNED_ROADMAP_TOPIC_MAP['genai-llm-engineer'].length, 9);
+    assert.equal(PLANNED_ROADMAP_TOPIC_MAP['devops-engineer'].length, 9);
+    assert.equal(PLANNED_ROADMAP_TOPIC_MAP['data-analyst'].length, 8);
+
+    const careersUsing = (topicId) =>
+      Object.entries(PLANNED_ROADMAP_TOPIC_MAP)
+        .filter(([, ids]) => ids.includes(topicId))
+        .map(([slug]) => slug)
+        .sort();
+
+    assert.deepEqual(careersUsing('git-basics'), [
+      'data-analyst',
+      'devops-engineer',
+      'full-stack-developer',
+      'genai-llm-engineer',
+    ]);
+    assert.deepEqual(careersUsing('http-api-basics'), [
+      'devops-engineer',
+      'full-stack-developer',
+      'genai-llm-engineer',
+    ]);
+    assert.deepEqual(careersUsing('python-basics'), ['data-analyst', 'genai-llm-engineer']);
+    assert.deepEqual(careersUsing('sql-basics'), ['data-analyst']);
+    assert.deepEqual(careersUsing('docker-basics'), ['devops-engineer', 'full-stack-developer']);
+
+    // Verify recalculated career learning durations
+    const summary = summarizeCurriculumDurations(bundle);
+    const hoursBySlug = Object.fromEntries(summary.careers.map((c) => [c.slug, c.calculatedHours]));
+    assert.deepEqual(hoursBySlug, {
+      'full-stack-developer': 121,
+      'genai-llm-engineer': 95,
+      'devops-engineer': 85,
+      'data-analyst': 87,
+    });
+  });
+
+  it('reruns idempotently, preserves publishedRoadmapId, and rejects incompatible topic scope/level mutations', async () => {
+    const bundle = getCurriculumBundle();
+    const targetCareer = await db.collection(CAREERS_COLLECTION).findOne({ slug: 'full-stack-developer' });
+    const simulatedPublishedRoadmapId = new ObjectId();
+
     await db
       .collection(CAREERS_COLLECTION)
-      .updateOne({ _id: seededCareer._id }, { $set: { publishedRoadmapId: reviewedRoadmapId } });
+      .updateOne({ _id: targetCareer._id }, { $set: { publishedRoadmapId: simulatedPublishedRoadmapId } });
 
-    // Rerun seed with updated description; publishedRoadmapId must remain preserved
-    await seedCurriculumCatalog({
-      db,
-      bundle: {
-        ...SAMPLE_TEST_BUNDLE,
-        careers: [
-          {
-            ...SAMPLE_TEST_BUNDLE.careers[0],
-            description: 'Updated test career description preserving publication.',
-          },
-        ],
-      },
-    });
+    const updatedBundle = {
+      ...bundle,
+      careers: bundle.careers.map((c) =>
+        c.slug === 'full-stack-developer'
+          ? { ...c, description: 'Updated Full-Stack curriculum description preserving roadmap pointer.' }
+          : c,
+      ),
+    };
 
-    assert.equal(await db.collection(CATEGORIES_COLLECTION).countDocuments(), 1);
-    assert.equal(await db.collection(TOPICS_COLLECTION).countDocuments(), 1);
-    assert.equal(await db.collection(CAREERS_COLLECTION).countDocuments(), 1);
+    const rerun = await seedCurriculumCatalog({ db, bundle: updatedBundle });
+    assert.deepEqual(rerun, { categoriesCount: 4, topicsCount: 29, careersCount: 4 });
+    assert.equal(await db.collection(CATEGORIES_COLLECTION).countDocuments(), 4);
+    assert.equal(await db.collection(TOPICS_COLLECTION).countDocuments(), 29);
+    assert.equal(await db.collection(CAREERS_COLLECTION).countDocuments(), 4);
 
-    const careerAfterRerun = await db.collection(CAREERS_COLLECTION).findOne({ slug: 'sample-fullstack' });
-    assert.equal(String(careerAfterRerun.publishedRoadmapId), String(reviewedRoadmapId));
-    assert.equal(careerAfterRerun.description, 'Updated test career description preserving publication.');
-  });
+    const careerAfterRerun = await db.collection(CAREERS_COLLECTION).findOne({ slug: 'full-stack-developer' });
+    assert.equal(String(careerAfterRerun.publishedRoadmapId), String(simulatedPublishedRoadmapId));
 
-  it('rejects incompatible canonical topic level or scope changes without corrupting existing topic', async () => {
+    // Reject incompatible level change on an existing canonical topic
     await assert.rejects(
       () =>
         seedCurriculumCatalog({
           db,
           bundle: {
-            ...SAMPLE_TEST_BUNDLE,
-            topics: [
-              {
-                ...SAMPLE_TEST_BUNDLE.topics[0],
-                level: 'Intermediate',
-              },
-            ],
+            ...bundle,
+            topics: bundle.topics.map((t) =>
+              t._id === 'git-basics' ? { ...t, level: 'Intermediate' } : t,
+            ),
           },
         }),
       /Incompatible level change rejected/,
     );
 
+    // Reject incompatible scope change on an existing canonical topic
     await assert.rejects(
       () =>
         seedCurriculumCatalog({
           db,
           bundle: {
-            ...SAMPLE_TEST_BUNDLE,
-            topics: [
-              {
-                ...SAMPLE_TEST_BUNDLE.topics[0],
-                scopeSummary: 'Completely different advanced distributed systems scope',
-              },
-            ],
+            ...bundle,
+            topics: bundle.topics.map((t) =>
+              t._id === 'git-basics'
+                ? { ...t, scopeSummary: 'Completely unrelated kernel networking and BGP routing scope' }
+                : t,
+            ),
           },
         }),
       /Incompatible scope change rejected/,
     );
 
-    const untouchedTopic = await db.collection(TOPICS_COLLECTION).findOne({ _id: 'TOP-SAMPLE-GIT' });
+    const untouchedTopic = await db.collection(TOPICS_COLLECTION).findOne({ _id: 'git-basics' });
     assert.equal(untouchedTopic.level, 'Beginner');
-    assert.equal(untouchedTopic.scopeSummary, 'Version control basics with branches and pull requests');
+    assert.equal(
+      untouchedTopic.scopeSummary,
+      'Local repositories, commits, branching, merging, pull requests, and GitHub collaboration',
+    );
   });
 });

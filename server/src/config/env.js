@@ -1,5 +1,6 @@
 const ALLOWED_NODE_ENVS = new Set(['development', 'test', 'production']);
 const COOKIE_NAME_PATTERN = /^[A-Za-z0-9_-]{3,64}$/;
+const CLOUDINARY_ENV_PATTERN = /^[a-z0-9][a-z0-9_-]{1,31}$/;
 
 /**
  * Validate and normalize server environment variables without exposing secret values.
@@ -46,6 +47,45 @@ export function loadConfig(envSource = process.env) {
     errors.push('SESSION_COOKIE_NAME must be 3-64 characters of letters, numbers, underscores, or hyphens.');
   }
 
+  const youtubeApiKey =
+    typeof envSource.YOUTUBE_API_KEY === 'string' ? envSource.YOUTUBE_API_KEY.trim() : '';
+
+  const rawYoutubeTimeout = envSource.YOUTUBE_TIMEOUT_MS ?? '5000';
+  const youtubeTimeoutMs = Number(rawYoutubeTimeout);
+  if (!Number.isInteger(youtubeTimeoutMs) || youtubeTimeoutMs < 500 || youtubeTimeoutMs > 15000) {
+    errors.push('YOUTUBE_TIMEOUT_MS must be an integer between 500 and 15000.');
+  }
+
+  const cloudinaryCloudName =
+    typeof envSource.CLOUDINARY_CLOUD_NAME === 'string'
+      ? envSource.CLOUDINARY_CLOUD_NAME.trim()
+      : '';
+  const cloudinaryApiKey =
+    typeof envSource.CLOUDINARY_API_KEY === 'string' ? envSource.CLOUDINARY_API_KEY.trim() : '';
+  const cloudinaryApiSecret =
+    typeof envSource.CLOUDINARY_API_SECRET === 'string'
+      ? envSource.CLOUDINARY_API_SECRET.trim()
+      : '';
+  const rawCloudinaryEnv =
+    typeof envSource.CLOUDINARY_ENV === 'string' && envSource.CLOUDINARY_ENV.trim()
+      ? envSource.CLOUDINARY_ENV.trim().toLowerCase()
+      : nodeEnv;
+  if (!CLOUDINARY_ENV_PATTERN.test(rawCloudinaryEnv)) {
+    errors.push(
+      'CLOUDINARY_ENV must be 2-32 lowercase alphanumeric, underscore, or hyphen characters.',
+    );
+  }
+
+  const rawCloudinaryTimeout = envSource.CLOUDINARY_TIMEOUT_MS ?? '10000';
+  const cloudinaryTimeoutMs = Number(rawCloudinaryTimeout);
+  if (
+    !Number.isInteger(cloudinaryTimeoutMs) ||
+    cloudinaryTimeoutMs < 1000 ||
+    cloudinaryTimeoutMs > 30000
+  ) {
+    errors.push('CLOUDINARY_TIMEOUT_MS must be an integer between 1000 and 30000.');
+  }
+
   if (errors.length > 0) {
     throw new Error(`Invalid server configuration: ${errors.join(' ')}`);
   }
@@ -57,5 +97,12 @@ export function loadConfig(envSource = process.env) {
     clientOrigin: new URL(clientOrigin).origin,
     dbConnectTimeoutMs,
     sessionCookieName,
+    youtubeApiKey,
+    youtubeTimeoutMs,
+    cloudinaryCloudName,
+    cloudinaryApiKey,
+    cloudinaryApiSecret,
+    cloudinaryEnv: rawCloudinaryEnv,
+    cloudinaryTimeoutMs,
   });
 }

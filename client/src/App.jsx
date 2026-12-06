@@ -6,6 +6,16 @@ import { AdminRoute, GuestOnlyRoute, ProtectedRoute } from './routes/RouteGuards
 import { LandingPage } from './pages/public/LandingPage.jsx';
 import { LoginPage } from './pages/auth/LoginPage.jsx';
 import { SignupPage } from './pages/auth/SignupPage.jsx';
+import { CategoriesPage } from './pages/student/CategoriesPage.jsx';
+import { CategoryCareersPage } from './pages/student/CategoryCareersPage.jsx';
+import { CareerOverviewPage } from './pages/student/CareerOverviewPage.jsx';
+import { DashboardPage } from './pages/student/DashboardPage.jsx';
+import { RoadmapPage } from './pages/student/RoadmapPage.jsx';
+import { TopicPage } from './pages/student/TopicPage.jsx';
+import { AdminOverviewPage } from './pages/admin/AdminOverviewPage.jsx';
+import { AdminCategoriesPage } from './pages/admin/AdminCategoriesPage.jsx';
+import { AdminTopicsPage } from './pages/admin/AdminTopicsPage.jsx';
+import { AdminTopicResourcesPage } from './pages/admin/AdminTopicResourcesPage.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 
@@ -27,66 +37,12 @@ export function App() {
       {/* Protected student routes */}
       <Route element={<ProtectedRoute />}>
         <Route element={<StudentLayout />}>
-          <Route
-            path="/dashboard"
-            element={
-              <PlaceholderPage
-                title="Student Dashboard"
-                description="Enrolled career paths, progress percentages, and Continue Learning."
-                checkpointNote="Scheduled for Phase 5 and Phase 8."
-              />
-            }
-          />
-          <Route
-            path="/categories"
-            element={
-              <PlaceholderPage
-                title="Explore Categories"
-                description="Browse published IT career categories."
-                checkpointNote="Scheduled for Phase 5."
-              />
-            }
-          />
-          <Route
-            path="/categories/:slug"
-            element={
-              <PlaceholderPage
-                title="Category Career Roles"
-                description="Explore published career roles within this category."
-                checkpointNote="Scheduled for Phase 5."
-              />
-            }
-          />
-          <Route
-            path="/careers/:slug"
-            element={
-              <PlaceholderPage
-                title="Career Overview"
-                description="Role summary, beginner onboarding guidance, approximate duration, and enrollment."
-                checkpointNote="Scheduled for Phase 5."
-              />
-            }
-          />
-          <Route
-            path="/roadmaps/:careerSlug"
-            element={
-              <PlaceholderPage
-                title="Career Roadmap"
-                description="Predefined connected roadmap nodes, branches, and manual progress tracking."
-                checkpointNote="Scheduled for Phase 6."
-              />
-            }
-          />
-          <Route
-            path="/topics/:topicId"
-            element={
-              <PlaceholderPage
-                title="Topic Learning"
-                description="Canonical topic overview, video lectures, study materials, and reference links."
-                checkpointNote="Scheduled for Phase 8."
-              />
-            }
-          />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/categories" element={<CategoriesPage />} />
+          <Route path="/categories/:slug" element={<CategoryCareersPage />} />
+          <Route path="/careers/:slug" element={<CareerOverviewPage />} />
+          <Route path="/roadmaps/:careerSlug" element={<RoadmapPage />} />
+          <Route path="/topics/:topicId" element={<TopicPage />} />
           <Route
             path="/interview/:careerSlug"
             element={
@@ -103,36 +59,10 @@ export function App() {
       {/* Protected admin routes */}
       <Route element={<AdminRoute />}>
         <Route element={<AdminLayout />}>
-          <Route
-            path="/admin"
-            element={
-              <PlaceholderPage
-                title="Admin Overview"
-                description="Manage curated topic resources, publication status, and interview preparation."
-                checkpointNote="Scheduled for Phase 7."
-              />
-            }
-          />
-          <Route
-            path="/admin/categories"
-            element={
-              <PlaceholderPage
-                title="Admin Categories & Careers"
-                description="Read-only browsing of categories and career roadmaps with publication controls."
-                checkpointNote="Scheduled for Phase 7."
-              />
-            }
-          />
-          <Route
-            path="/admin/topics"
-            element={
-              <PlaceholderPage
-                title="Admin Topic Library"
-                description="Browse shared canonical topics and manage videos, materials, and external links."
-                checkpointNote="Scheduled for Phase 7."
-              />
-            }
-          />
+          <Route path="/admin" element={<AdminOverviewPage />} />
+          <Route path="/admin/categories" element={<AdminCategoriesPage />} />
+          <Route path="/admin/topics" element={<AdminTopicsPage />} />
+          <Route path="/admin/topics/:topicId" element={<AdminTopicResourcesPage />} />
           <Route
             path="/admin/interview"
             element={

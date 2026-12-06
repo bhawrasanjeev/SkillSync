@@ -1,7 +1,6 @@
 import { TOPIC_LEVELS } from '../models/topicModel.js';
 
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const TOPIC_ID_PATTERN = /^TOP-[A-Z0-9-]+$/;
+const KEBAB_ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const LEVEL_SET = new Set(TOPIC_LEVELS);
 
 function assertNonEmptyString(value, min, max, label) {
@@ -23,7 +22,7 @@ export function validateCurriculumBundle(bundle) {
     throw new Error('Curriculum bundle must be an object.');
   }
 
-  const { categories = [], topics = [], careers = [] } = bundle;
+  const { categories = [], topics = [], careers = [], roadmapTopicMap } = bundle;
   if (!Array.isArray(categories) || !Array.isArray(topics) || !Array.isArray(careers)) {
     throw new Error('Curriculum bundle must provide categories, topics, and careers arrays.');
   }
@@ -31,7 +30,7 @@ export function validateCurriculumBundle(bundle) {
   const categorySlugs = new Set();
   const validatedCategories = categories.map((cat, idx) => {
     const slug = assertNonEmptyString(cat?.slug, 2, 80, `categories[${idx}].slug`);
-    if (!SLUG_PATTERN.test(slug)) {
+    if (!KEBAB_ID_PATTERN.test(slug)) {
       throw new Error(`categories[${idx}].slug "${slug}" must be lowercase kebab-case.`);
     }
     if (categorySlugs.has(slug)) {
@@ -50,9 +49,9 @@ export function validateCurriculumBundle(bundle) {
 
   const topicIds = new Set();
   const validatedTopics = topics.map((topic, idx) => {
-    const _id = assertNonEmptyString(topic?._id, 3, 64, `topics[${idx}]._id`);
-    if (!TOPIC_ID_PATTERN.test(_id)) {
-      throw new Error(`topics[${idx}]._id "${_id}" must match ^TOP-[A-Z0-9-]+$.`);
+    const _id = assertNonEmptyString(topic?._id, 2, 80, `topics[${idx}]._id`);
+    if (!KEBAB_ID_PATTERN.test(_id)) {
+      throw new Error(`topics[${idx}]._id "${_id}" must match ^[a-z0-9]+(?:-[a-z0-9]+)*$.`);
     }
     if (topicIds.has(_id)) {
       throw new Error(`Duplicate canonical topic ID "${_id}".`);
@@ -82,7 +81,7 @@ export function validateCurriculumBundle(bundle) {
   const careerSlugs = new Set();
   const validatedCareers = careers.map((career, idx) => {
     const slug = assertNonEmptyString(career?.slug, 2, 80, `careers[${idx}].slug`);
-    if (!SLUG_PATTERN.test(slug)) {
+    if (!KEBAB_ID_PATTERN.test(slug)) {
       throw new Error(`careers[${idx}].slug "${slug}" must be lowercase kebab-case.`);
     }
     if (careerSlugs.has(slug)) {
@@ -146,9 +145,39 @@ export function validateCurriculumBundle(bundle) {
     };
   });
 
+  if (roadmapTopicMap !== undefined) {
+    if (!roadmapTopicMap || typeof roadmapTopicMap !== 'object' || Array.isArray(roadmapTopicMap)) {
+      throw new Error('roadmapTopicMap must be an object keyed by career slug.');
+    }
+
+    for (const slug of Object.keys(roadmapTopicMap)) {
+      if (!careerSlugs.has(slug)) {
+        throw new Error(`roadmapTopicMap references unknown career slug "${slug}".`);
+      }
+    }
+
+    for (const career of validatedCareers) {
+      const ids = roadmapTopicMap[career.slug];
+      if (!Array.isArray(ids) || ids.length === 0) {
+        throw new Error(`roadmapTopicMap.${career.slug} must be a non-empty array of topic IDs.`);
+      }
+      const seenForCareer = new Set();
+      for (const topicId of ids) {
+        if (typeof topicId !== 'string' || !topicIds.has(topicId)) {
+          throw new Error(`roadmapTopicMap.${career.slug} references unknown topic ID "${topicId}".`);
+        }
+        if (seenForCareer.has(topicId)) {
+          throw new Error(`roadmapTopicMap.${career.slug} contains duplicate topic ID "${topicId}".`);
+        }
+        seenForCareer.add(topicId);
+      }
+    }
+  }
+
   return {
     categories: validatedCategories,
     topics: validatedTopics,
     careers: validatedCareers,
+    roadmapTopicMap: roadmapTopicMap || null,
   };
 }

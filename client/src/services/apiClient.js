@@ -29,6 +29,9 @@ export async function apiRequest(path, options = {}) {
 
   if (body !== undefined) {
     if (body instanceof FormData) {
+      // Never set multipart Content-Type manually so Fetch includes the boundary parameter.
+      delete requestHeaders['Content-Type'];
+      delete requestHeaders['content-type'];
       config.body = body;
     } else {
       requestHeaders['Content-Type'] = 'application/json';
