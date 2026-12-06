@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/Button/Button.jsx';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.jsx';
 import { RoadmapGraph } from '../../components/RoadmapGraph/RoadmapGraph.jsx';
 import { RoadmapList } from '../../components/RoadmapList/RoadmapList.jsx';
 import { StateMessage } from '../../components/StateMessage/StateMessage.jsx';
@@ -39,6 +40,8 @@ export function RoadmapPage() {
   const [enrolling, setEnrolling] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
   const [mutationError, setMutationError] = useState(null);
+  const [switchConflict, setSwitchConflict] = useState(null);
+  const [switchError, setSwitchError] = useState(null);
 
   const activeSlugRef = useRef(careerSlug);
   const requestSeqRef = useRef(0);
@@ -237,7 +240,7 @@ export function RoadmapPage() {
     }
   };
 
-  const handleEnrollCareer = async () => {
+  const handleEnrollCareer = async ({ replaceExisting = false } = {}) => {
     if (!career || enrolling) {
       return;
     }
@@ -245,30 +248,49 @@ export function RoadmapPage() {
     setEnrolling(true);
     setFeedbackMessage(null);
     setMutationError(null);
+    setSwitchError(null);
 
     try {
-      await enrollInCareer(career.id);
+      const res = await enrollInCareer(career.id, { replaceExisting });
       if (activeSlugRef.current !== requestSlug) {
         return;
       }
+      setSwitchConflict(null);
       await fetchRoadmap({ background: true });
       if (activeSlugRef.current === requestSlug) {
-        setFeedbackMessage(`Enrolled in ${career.title}. Topic completion is now enabled.`);
+        setFeedbackMessage(
+          res?.switchedFromCareer?.title
+            ? `Switched active course from ${res.switchedFromCareer.title} to ${career.title}. Topic completion is now enabled.`
+            : `Enrolled in ${career.title}. Topic completion is now enabled.`,
+        );
       }
     } catch (err) {
       if (activeSlugRef.current !== requestSlug) {
         return;
       }
       if (err?.status === 401) {
+        setSwitchConflict(null);
         refreshSession();
         return;
       }
+      if (err?.status === 409 && err?.code === 'ACTIVE_ENROLLMENT_CONFLICT') {
+        setSwitchConflict({
+          title: err?.details?.activeCareer?.title || 'your current active course',
+        });
+        return;
+      }
       if (err?.status === 404) {
+        setSwitchConflict(null);
         setStatus('unavailable');
         setRoadmapPayload(null);
         return;
       }
-      setMutationError(err?.message || 'Unable to enroll right now. Please try again.');
+      const message = err?.message || 'Unable to enroll right now. Please try again.';
+      if (replaceExisting) {
+        setSwitchError(message);
+      } else {
+        setMutationError(message);
+      }
     } finally {
       if (activeSlugRef.current === requestSlug) {
         setEnrolling(false);
@@ -375,6 +397,9 @@ export function RoadmapPage() {
                 ) : null}
                 <Link to={`/careers/${career.slug}`} className="ss-roadmap-hero__overview-link">
                   Career Overview
+                </Link>
+                <Link to={`/interview/${career.slug}`} className="ss-roadmap-hero__overview-link">
+                  Interview Preparation
                 </Link>
               </div>
             </div>
@@ -578,10 +603,28 @@ export function RoadmapPage() {
                 feedbackMessage={feedbackMessage}
                 mutationError={mutationError}
                 onToggleCompletion={handleToggleCompletion}
-                onEnrollCareer={handleEnrollCareer}
+                onEnrollCareer={() => handleEnrollCareer({ replaceExisting: false })}
               />
             </div>
           </div>
+
+          <ConfirmDialog
+            open={Boolean(switchConflict)}
+            title={`Switch active course to ${career.title}?`}
+            message={`You are currently enrolled in "${switchConflict?.title || 'another course'}". Only one active career course is allowed at a time. Switching deactivates "${switchConflict?.title || 'your previous course'}" and activates ${career.title}; completed canonical topics stay saved.`}
+            confirmLabel={`Switch to ${career.title}`}
+            cancelLabel="Keep current course"
+            confirmVariant="primary"
+            loading={enrolling}
+            error={switchError}
+            onConfirm={() => handleEnrollCareer({ replaceExisting: true })}
+            onCancel={() => {
+              if (!enrolling) {
+                setSwitchConflict(null);
+                setSwitchError(null);
+              }
+            }}
+          />
         </>
       ) : null}
     </div>

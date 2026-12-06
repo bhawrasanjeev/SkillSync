@@ -39,15 +39,22 @@ export function AdminLayout() {
       </a>
       <header className="ss-admin-layout__header">
         <div className="ss-admin-layout__header-inner">
-          <Link to="/admin" className="ss-admin-layout__brand">
-            SkillSync Admin
+          <Link to="/admin" className="ss-admin-layout__brand" aria-label="SkillSync Admin">
+            <img
+              src="/logos/skillsync-logo.svg"
+              alt="SkillSync"
+              className="ss-admin-layout__logo"
+              width="120"
+              height="32"
+            />
+            <span className="ss-admin-layout__badge">Admin</span>
           </Link>
           <div className="ss-admin-layout__header-actions">
             {user?.name ? (
               <span className="ss-admin-layout__user">{user.name}</span>
             ) : null}
-            <Link to="/dashboard" className="ss-admin-layout__switch-link">
-              Student View
+            <Link to="/" className="ss-admin-layout__switch-link">
+              Public Home
             </Link>
             <Button variant="secondary" size="sm" loading={loggingOut} onClick={handleLogout}>
               Sign Out

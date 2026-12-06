@@ -138,3 +138,35 @@ export async function downloadAuthorizedResourceFile(resourceId, { signal } = {}
 
   return response.blob();
 }
+
+/**
+ * Fetch career-level interview items, summary counts, and active quizRevision for a career.
+ */
+export async function getAdminCareerInterview(careerId, { signal } = {}) {
+  return apiGet(`/admin/careers/${encodeURIComponent(careerId)}/interview`, { signal });
+}
+
+/**
+ * Create a new draft MCQ or Q&A interview item under the target career.
+ */
+export async function createAdminInterviewItem(careerId, payload) {
+  return apiPost(`/admin/careers/${encodeURIComponent(careerId)}/interview`, payload);
+}
+
+/**
+ * Update an interview item or toggle publication state with optimistic contentRevision locking.
+ */
+export async function updateAdminInterviewItem(itemId, payload) {
+  return apiPatch(`/admin/interview/${encodeURIComponent(itemId)}`, payload);
+}
+
+/**
+ * Permanently delete an interview item with mandatory optimistic contentRevision check.
+ */
+export async function deleteAdminInterviewItem(itemId, { contentRevision } = {}) {
+  const query =
+    contentRevision !== undefined && contentRevision !== null
+      ? `?contentRevision=${encodeURIComponent(String(contentRevision))}`
+      : '';
+  return apiDelete(`/admin/interview/${encodeURIComponent(itemId)}${query}`);
+}

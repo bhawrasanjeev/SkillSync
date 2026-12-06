@@ -20,6 +20,18 @@
   outline: none;
 }
 
+.ss-student-layout__footer {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-5) 0;
+  background-color: transparent;
+}
+
+.ss-student-layout__footer-text {
+  text-align: center;
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+}
+
 @media (min-width: 768px) {
   .ss-student-layout__container {
     padding: 0 var(--space-6);

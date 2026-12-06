@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button/Button.jsx';
+import { AuthBackground } from '../../components/AuthBackground/AuthBackground.jsx';
 import { FormField } from '../../components/FormField/FormField.jsx';
 import { StateMessage } from '../../components/StateMessage/StateMessage.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -108,12 +109,14 @@ export function LoginPage() {
 
   return (
     <section className="ss-auth" aria-labelledby="login-title">
+      <AuthBackground />
+
       <div className="ss-auth__card">
         <header className="ss-auth__header">
-          <h1 id="login-title">Sign in to SkillSync</h1>
-          <p className="text-secondary">
-            Students and administrators sign in here with their account credentials.
-          </p>
+          <h1 id="login-title" className="ss-auth__title">
+            Welcome back
+          </h1>
+          <p className="ss-auth__subtitle">Sign in to continue your roadmap.</p>
         </header>
 
         <form className="ss-auth__form" onSubmit={handleSubmit} noValidate>
@@ -158,6 +161,7 @@ export function LoginPage() {
               type="submit"
               variant="primary"
               loading={submitting}
+              loadingText="Signing in..."
               className="ss-auth__submit"
             >
               Sign In
@@ -166,7 +170,7 @@ export function LoginPage() {
         </form>
 
         <footer className="ss-auth__footer">
-          <p className="text-helper">
+          <p className="ss-auth__footer-text">
             New to SkillSync?{' '}
             <Link to="/signup" className="ss-auth__link">
               Create a student account

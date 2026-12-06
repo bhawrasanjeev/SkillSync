@@ -12,6 +12,7 @@
     "seed:admin": "node src/seeds/admin.seed.js",
     "seed:curriculum": "node src/seeds/curriculum.seed.js",
     "seed:roadmaps": "node src/seeds/roadmap.seed.js",
+    "seed:demo": "node src/seeds/demo.seed.js",
     "roadmap:review": "node src/seeds/roadmapOperator.cli.js review",
     "roadmap:publish": "node src/seeds/roadmapOperator.cli.js publish",
     "roadmap:unpublish": "node src/seeds/roadmapOperator.cli.js unpublish",

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { createAdminInterviewController } from '../controllers/adminInterviewController.js';
 import { createAdminInventoryController } from '../controllers/adminInventoryController.js';
 import { createAdminResourceController } from '../controllers/adminResourceController.js';
 import { requireRole } from '../middleware/authorize.js';
@@ -31,6 +32,7 @@ function createConditionalMultipartRateLimiter(uploadRateLimiter) {
 export function createAdminRouter({
   adminInventoryService = null,
   adminResourceService = null,
+  adminInterviewService = null,
   youtubePreviewRateLimiter = null,
   uploadRateLimiter = null,
   concurrentUploadLimiter = null,
@@ -77,6 +79,14 @@ export function createAdminRouter({
     router.patch('/resources/:id', resourceController.updateResource);
     router.post('/resources/:id/verify', resourceController.verifyResource);
     router.delete('/resources/:id', resourceController.deleteResource);
+  }
+
+  if (adminInterviewService) {
+    const interviewController = createAdminInterviewController({ adminInterviewService });
+    router.get('/careers/:careerId/interview', interviewController.listCareerInterview);
+    router.post('/careers/:careerId/interview', interviewController.createInterviewItem);
+    router.patch('/interview/:id', interviewController.updateInterviewItem);
+    router.delete('/interview/:id', interviewController.deleteInterviewItem);
   }
 
   return router;

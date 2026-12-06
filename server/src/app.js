@@ -7,6 +7,7 @@ import {
   createAuthRateLimiters,
   createConcurrentUploadLimiter,
   createFileDeliveryRateLimiter,
+  createInterviewGradeRateLimiter,
   createUploadRateLimiter,
   createYouTubePreviewRateLimiter,
 } from './middleware/rateLimiter.js';
@@ -19,6 +20,7 @@ import { createEnrollmentRouter } from './routes/enrollmentRoutes.js';
 import { createRoadmapRouter } from './routes/roadmapRoutes.js';
 import { createProgressRouter } from './routes/progressRoutes.js';
 import { createTopicRouter } from './routes/topicRoutes.js';
+import { createInterviewRouter } from './routes/interviewRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createResourceRouter } from './routes/resourceRoutes.js';
 import { createAuthService } from './services/authService.js';
@@ -35,13 +37,16 @@ export function createApp({
   roadmapService = null,
   progressService = null,
   topicService = null,
+  studentInterviewService = null,
   adminInventoryService = null,
   adminResourceService = null,
+  adminInterviewService = null,
   resourceDeliveryService = null,
   youtubePreviewRateOptions = undefined,
   uploadRateOptions = undefined,
   concurrentUploadOptions = undefined,
   fileDeliveryRateOptions = undefined,
+  interviewGradeRateOptions = undefined,
   rateLimitOptions = undefined,
   getNow = () => new Date(),
   adminInactivityMs = undefined,
@@ -51,7 +56,24 @@ export function createApp({
 
   app.disable('x-powered-by');
   app.use(requestIdMiddleware);
-  app.use(helmet());
+  app.use(
+    helmet({
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          baseUri: ["'self'"],
+          objectSrc: ["'none'"],
+          frameAncestors: ["'self'"],
+          scriptSrc: ["'self'", 'https://www.youtube.com', 'https://s.ytimg.com'],
+          frameSrc: ["'self'", 'https://www.youtube-nocookie.com', 'https://www.youtube.com'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https://i.ytimg.com'],
+          connectSrc: ["'self'"],
+          upgradeInsecureRequests: config?.nodeEnv === 'production' ? [] : null,
+        },
+      },
+    }),
+  );
   app.use(cookieParser());
   app.use(express.json({ limit: '100kb' }));
 
@@ -134,7 +156,20 @@ export function createApp({
       );
     }
 
-    if (adminInventoryService || adminResourceService) {
+    if (studentInterviewService) {
+      const interviewGradeRateLimiter =
+        createInterviewGradeRateLimiter(interviewGradeRateOptions);
+      app.use(
+        '/api/v1',
+        createInterviewRouter({
+          studentInterviewService,
+          authenticateSession,
+          interviewGradeRateLimiter,
+        }),
+      );
+    }
+
+    if (adminInventoryService || adminResourceService || adminInterviewService) {
       const youtubePreviewRateLimiter = adminResourceService
         ? createYouTubePreviewRateLimiter(youtubePreviewRateOptions)
         : null;
@@ -149,6 +184,7 @@ export function createApp({
         createAdminRouter({
           adminInventoryService,
           adminResourceService,
+          adminInterviewService,
           youtubePreviewRateLimiter,
           uploadRateLimiter,
           concurrentUploadLimiter,

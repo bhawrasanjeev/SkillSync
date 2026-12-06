@@ -1,0 +1,157 @@
+.ss-auth-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+/* Layer 1: Blur Blobs */
+.ss-auth-bg__blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+}
+
+.ss-auth-bg__blob--1 {
+  width: 520px;
+  height: 520px;
+  left: -8%;
+  top: -7%;
+  background: rgba(109, 151, 115, 0.45);
+}
+
+.ss-auth-bg__blob--2 {
+  width: 480px;
+  height: 480px;
+  left: 73.6%;
+  top: -12%;
+  background: rgba(187, 138, 82, 0.30);
+}
+
+.ss-auth-bg__blob--3 {
+  width: 520px;
+  height: 520px;
+  left: 68%;
+  top: 60%;
+  background: rgba(109, 151, 115, 0.38);
+}
+
+.ss-auth-bg__blob--4 {
+  width: 420px;
+  height: 420px;
+  left: 5.5%;
+  top: 68%;
+  background: rgba(255, 186, 0, 0.18);
+}
+
+/* Layer 2: Dot Grid */
+.ss-auth-bg__dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(rgba(12, 59, 46, 0.14) 1px, transparent 1.5px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 30%, #000 85%);
+  mask-image: radial-gradient(ellipse at center, transparent 30%, #000 85%);
+}
+
+/* Layer 3: Node Graph & Bubbles (>= 1100px only) */
+.ss-auth-bg__graph-wrap {
+  display: none;
+}
+
+@media (min-width: 1100px) {
+  .ss-auth-bg__graph-wrap {
+    display: block;
+    position: absolute;
+    width: 1440px;
+    height: 828px;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+
+  .ss-auth-bg__svg {
+    position: absolute;
+    inset: 0;
+    display: block;
+  }
+
+  .ss-auth-bubble {
+    position: absolute;
+    border-radius: 50%;
+    border: 1.5px solid #FFFFFF;
+    display: grid;
+    place-items: center;
+    font-family: var(--font-sans);
+    font-weight: 700;
+    color: var(--deep);
+    text-align: center;
+    line-height: 1.15;
+    user-select: none;
+  }
+
+  .ss-auth-bubble--done {
+    background: radial-gradient(circle at 30% 25%, #FFFFFF, #D9E7DC 72%);
+    box-shadow:
+      0 14px 34px rgba(12, 59, 46, 0.16),
+      inset 0 -8px 16px rgba(12, 59, 46, 0.06);
+  }
+
+  .ss-auth-bubble--active {
+    background: radial-gradient(circle at 30% 25%, #FFFBEA, #FFE7A0 75%);
+    box-shadow:
+      0 0 0 8px rgba(255, 186, 0, 0.22),
+      0 16px 36px rgba(12, 59, 46, 0.16);
+  }
+
+  .ss-auth-bubble--next {
+    background: radial-gradient(circle at 30% 25%, #FFFFFF, #ECEAE0 78%);
+    box-shadow:
+      0 14px 34px rgba(12, 59, 46, 0.12),
+      inset 0 -8px 16px rgba(12, 59, 46, 0.05);
+  }
+
+  .ss-auth-bubble__check {
+    position: absolute;
+    top: 6%;
+    right: 6%;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background-color: var(--deep);
+    display: grid;
+    place-items: center;
+  }
+
+  .ss-auth-glass-dot {
+    position: absolute;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 30% 25%,
+      rgba(255, 255, 255, 0.9),
+      rgba(255, 255, 255, 0.25)
+    );
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    box-shadow: 0 6px 16px rgba(12, 59, 46, 0.10);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ss-auth-float {
+    0% {
+      transform: translateY(0);
+    }
+    100% {
+      transform: translateY(-6px);
+    }
+  }
+
+  .ss-auth-bubble,
+  .ss-auth-glass-dot {
+    animation-name: ss-auth-float;
+    animation-timing-function: ease-in-out;
+    animation-iteration-count: infinite;
+    animation-direction: alternate;
+  }
+}

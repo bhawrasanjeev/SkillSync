@@ -173,3 +173,32 @@ export function createConcurrentUploadLimiter({ maxConcurrent = 3 } = {}) {
     next();
   };
 }
+
+/**
+ * Create bounded rate limiter for student repeatable MCQ grading submissions.
+ */
+export function createInterviewGradeRateLimiter({
+  windowMs = 60 * 1000,
+  maxRequests = 30,
+} = {}) {
+  return rateLimit({
+    windowMs,
+    limit: maxRequests,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    keyGenerator: (req) => {
+      const ipKey = normalizeIp(req.ip);
+      const userId = req.user?.id || 'anonymous';
+      return `grade:${userId}:${ipKey}`;
+    },
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Too many quiz grading submissions. Please wait a moment and try again.',
+          requestId: req.requestId,
+        },
+      });
+    },
+  });
+}

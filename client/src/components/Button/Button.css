@@ -63,3 +63,13 @@
 .ss-button--ghost:hover:not(:disabled) {
   background-color: var(--color-accent-soft);
 }
+
+.ss-button--gold {
+  background-color: var(--color-gold);
+  color: var(--color-gold-ink);
+  font-weight: 600;
+}
+
+.ss-button--gold:hover:not(:disabled) {
+  background-color: var(--color-gold-hover);
+}

@@ -6,7 +6,7 @@ const LAUNCH_TRACKS = [
     id: 'web',
     category: 'Web Development',
     role: 'Full-Stack Developer',
-    topicsCount: '12 topics',
+    topicsCount: '10 topics',
     summary:
       'Build end-to-end web applications from HTML, responsive CSS, and async JavaScript through React, Node.js, databases, and deployment.',
   },
@@ -14,7 +14,7 @@ const LAUNCH_TRACKS = [
     id: 'ai',
     category: 'Artificial Intelligence',
     role: 'GenAI / LLM Engineer',
-    topicsCount: '12 topics',
+    topicsCount: '9 topics',
     summary:
       'Learn Python foundations, practical model APIs, prompt engineering, vector search, RAG workflows, tool calling, and evaluation.',
   },
@@ -22,15 +22,15 @@ const LAUNCH_TRACKS = [
     id: 'devops',
     category: 'Cloud & DevOps',
     role: 'DevOps Engineer',
-    topicsCount: '12 topics',
+    topicsCount: '9 topics',
     summary:
-      'Cover Linux, networking, Git, cloud fundamentals, Docker, CI/CD pipelines, Kubernetes, and introductory Infrastructure as Code.',
+      'Cover Linux administration, cloud networking, Git workflows, Docker containers, CI/CD pipelines, introductory IaC, and observability.',
   },
   {
     id: 'data',
     category: 'Data Science & Analytics',
     role: 'Data Analyst',
-    topicsCount: '11 topics',
+    topicsCount: '8 topics',
     summary:
       'Practice Excel or Google Sheets, SQL, Python data analysis, statistics, data visualization, and introductory Power BI dashboards.',
   },
@@ -259,8 +259,8 @@ export function LandingPage() {
             Ready to start a career roadmap?
           </h2>
           <p className="ss-landing__bottom-cta-text">
-            Create a student account to explore roadmaps once backend services are connected, or
-            sign in to an existing account.
+            Create a student account to explore career roadmaps and track your self-paced
+            learning progress, or sign in to continue.
           </p>
         </div>
         <div className="ss-landing__cta-group">

@@ -9,6 +9,7 @@ export function Button({
   size = 'md',
   disabled = false,
   loading = false,
+  loadingText = 'Working...',
   className = '',
   children,
   ...rest
@@ -30,7 +31,7 @@ export function Button({
       aria-busy={loading || undefined}
       {...rest}
     >
-      {loading ? 'Working...' : children}
+      {loading ? loadingText : children}
     </button>
   );
 }

@@ -17,6 +17,13 @@ export function StudentLayout() {
           <Outlet />
         </div>
       </main>
+      <footer className="ss-student-layout__footer">
+        <div className="ss-student-layout__container">
+          <p className="ss-student-layout__footer-text">
+            SkillSync · Free, curated learning paths for IT careers
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }

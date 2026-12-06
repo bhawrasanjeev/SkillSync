@@ -7,7 +7,14 @@ import { ensureTopicsCollection } from './models/topicModel.js';
 import { ensureCareersCollection } from './models/careerModel.js';
 import { createEnrollmentRepository, ensureEnrollmentsCollection } from './models/enrollmentModel.js';
 import { ensureRoadmapsCollection } from './models/roadmapModel.js';
-import { createResourceRepository, ensureResourcesCollection } from './models/resourceModel.js';
+import {
+  createResourceRepository,
+  ensureResourcesCollection,
+} from './models/resourceModel.js';
+import {
+  createInterviewItemRepository,
+  ensureInterviewItemsCollection,
+} from './models/interviewItemModel.js';
 import {
   createTopicProgressRepository,
   ensureTopicProgressCollection,
@@ -18,10 +25,12 @@ import { createEnrollmentService } from './services/enrollmentService.js';
 import { createRoadmapService } from './services/roadmapService.js';
 import { createProgressService } from './services/progressService.js';
 import { createTopicService } from './services/topicService.js';
+import { createStudentInterviewService } from './services/studentInterviewService.js';
 import { createAdminInventoryService } from './services/adminInventoryService.js';
 import { createYouTubeService } from './services/youtubeService.js';
 import { createCloudinaryService } from './services/cloudinaryService.js';
 import { createAdminResourceService } from './services/adminResourceService.js';
+import { createAdminInterviewService } from './services/adminInterviewService.js';
 import { createResourceDeliveryService } from './services/resourceDeliveryService.js';
 import { createApp } from './app.js';
 
@@ -34,6 +43,7 @@ async function ensureBaseCollections(db) {
   await ensureRoadmapsCollection(db);
   await ensureTopicProgressCollection(db);
   await ensureResourcesCollection(db);
+  await ensureInterviewItemsCollection(db);
 }
 
 /**
@@ -90,15 +100,18 @@ export async function startServer({
   buildEnrollmentRepo = createEnrollmentRepository,
   buildTopicProgressRepo = createTopicProgressRepository,
   buildResourceRepo = createResourceRepository,
+  buildInterviewItemRepo = createInterviewItemRepository,
   buildDiscoveryService = createDiscoveryService,
   buildEnrollmentService = createEnrollmentService,
   buildRoadmapService = createRoadmapService,
   buildProgressService = createProgressService,
   buildTopicService = createTopicService,
+  buildStudentInterviewService = createStudentInterviewService,
   buildAdminInventoryService = createAdminInventoryService,
   buildYouTubeService = createYouTubeService,
   buildCloudinaryService = createCloudinaryService,
   buildAdminResourceService = createAdminResourceService,
+  buildAdminInterviewService = createAdminInterviewService,
   buildResourceDeliveryService = createResourceDeliveryService,
   checkHealth = checkDbHealth,
   closeDatabase = closeDb,
@@ -112,6 +125,7 @@ export async function startServer({
   const enrollmentRepo = buildEnrollmentRepo(db);
   const topicProgressRepo = buildTopicProgressRepo(db);
   const resourceRepo = buildResourceRepo(db);
+  const interviewItemRepo = buildInterviewItemRepo(db);
   const discoveryService = buildDiscoveryService({ discoveryRepo });
   const enrollmentService = buildEnrollmentService({
     enrollmentRepo,
@@ -134,6 +148,10 @@ export async function startServer({
     topicProgressRepo,
     resourceRepo,
   });
+  const studentInterviewService = buildStudentInterviewService({
+    discoveryRepo,
+    interviewItemRepo,
+  });
   const adminInventoryService = buildAdminInventoryService({
     discoveryRepo,
     resourceRepo,
@@ -154,6 +172,9 @@ export async function startServer({
     youtubeService,
     cloudinaryService,
   });
+  const adminInterviewService = buildAdminInterviewService({
+    interviewItemRepo,
+  });
   const resourceDeliveryService = buildResourceDeliveryService({
     resourceRepo,
     discoveryRepo,
@@ -169,8 +190,10 @@ export async function startServer({
     roadmapService,
     progressService,
     topicService,
+    studentInterviewService,
     adminInventoryService,
     adminResourceService,
+    adminInterviewService,
     resourceDeliveryService,
   });
 

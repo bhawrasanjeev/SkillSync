@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth.js';
 import { Button } from '../Button/Button.jsx';
+import { Logo } from '../Logo/Logo.jsx';
 import './Navbar.css';
 
 const PUBLIC_LINKS = [
   { to: '/', label: 'Home', end: true },
   { to: '/login', label: 'Sign In', end: false },
-  { to: '/signup', label: 'Get Started', end: false },
+  { to: '/signup', label: 'Get Started', end: false, isPill: true },
 ];
 
 const STUDENT_LINKS = [
@@ -15,8 +16,13 @@ const STUDENT_LINKS = [
   { to: '/categories', label: 'Explore Careers', end: false },
 ];
 
+function getUserInitial(name) {
+  const trimmed = typeof name === 'string' ? name.trim() : '';
+  return trimmed ? trimmed.charAt(0).toUpperCase() : 'S';
+}
+
 /**
- * Accessible top navigation bar adapting to guest, student, and admin session state.
+ * Accessible top navigation bar using SkillSync SVG brand assets and responsive mobile menu.
  */
 export function Navbar({ mode = 'public' }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -25,6 +31,7 @@ export function Navbar({ mode = 'public' }) {
   const { user, isAuthenticated, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
+  const toggleButtonRef = useRef(null);
 
   const showAuthenticatedNav = mode === 'student' || isAuthenticated;
   const links = showAuthenticatedNav ? STUDENT_LINKS : PUBLIC_LINKS;
@@ -40,6 +47,7 @@ export function Navbar({ mode = 'public' }) {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         setMenuOpen(false);
+        toggleButtonRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -70,24 +78,13 @@ export function Navbar({ mode = 'public' }) {
         <Link
           to={showAuthenticatedNav ? (user?.role === 'admin' ? '/admin' : '/dashboard') : '/'}
           className="ss-navbar__brand"
+          aria-label="SkillSync Home"
         >
-          <svg
-            className="ss-navbar__mark"
-            width="24"
-            height="24"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-          >
-            <rect x="2" y="2" width="20" height="20" rx="6" stroke="currentColor" strokeWidth="2" />
-            <circle cx="8" cy="15" r="2" fill="currentColor" />
-            <circle cx="16" cy="9" r="2" fill="currentColor" />
-            <path d="M9.6 13.8L14.4 10.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-          <span>SkillSync</span>
+          <Logo />
         </Link>
 
         <button
+          ref={toggleButtonRef}
           type="button"
           className="ss-navbar__toggle"
           aria-expanded={menuOpen}
@@ -127,7 +124,13 @@ export function Navbar({ mode = 'public' }) {
                   to={item.to}
                   end={item.end}
                   className={({ isActive }) =>
-                    `ss-navbar__link ${isActive ? 'ss-navbar__link--active' : ''}`
+                    [
+                      'ss-navbar__link',
+                      item.isPill ? 'ss-navbar__link--pill' : '',
+                      isActive ? 'ss-navbar__link--active' : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' ')
                   }
                 >
                   {item.label}
@@ -145,11 +148,14 @@ export function Navbar({ mode = 'public' }) {
                     `ss-navbar__link ${isActive ? 'ss-navbar__link--active' : ''}`
                   }
                 >
-                  Admin
+                  Admin Workspace
                 </NavLink>
               ) : null}
               <span className="ss-navbar__user" aria-label="Signed in user">
-                {user?.name}
+                <span className="ss-navbar__avatar" aria-hidden="true">
+                  {getUserInitial(user?.name)}
+                </span>
+                <span className="ss-navbar__username">{user?.name}</span>
               </span>
               <Button variant="secondary" size="sm" loading={loggingOut} onClick={handleLogout}>
                 Sign Out

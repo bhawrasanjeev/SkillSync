@@ -12,8 +12,27 @@ function parseObjectId(rawId, label) {
   return new ObjectId(rawId);
 }
 
+function parseEnrollOptions(body) {
+  if (body === undefined || body === null) {
+    return { replaceExisting: false };
+  }
+  if (typeof body !== 'object' || Array.isArray(body)) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Enrollment options must be a JSON object');
+  }
+  const keys = Object.keys(body);
+  for (const key of keys) {
+    if (key !== 'replaceExisting') {
+      throw new AppError(400, 'VALIDATION_ERROR', `Unexpected enrollment field: ${key}`);
+    }
+  }
+  if (body.replaceExisting !== undefined && typeof body.replaceExisting !== 'boolean') {
+    throw new AppError(400, 'VALIDATION_ERROR', 'replaceExisting must be a boolean');
+  }
+  return { replaceExisting: Boolean(body.replaceExisting) };
+}
+
 /**
- * Business service for authenticated student career enrollment management.
+ * Business service for authenticated student career enrollment management (1 active course at a time).
  */
 export function createEnrollmentService({
   enrollmentRepo,
@@ -26,6 +45,25 @@ export function createEnrollmentService({
       return [];
     }
     return topicProgressRepo.listCompletedTopicIdsByUserId(userObjectId);
+  }
+
+  async function buildConflictError(otherEnrollment) {
+    const otherCareer = otherEnrollment?.careerId
+      ? await discoveryRepo.findCareerById(otherEnrollment.careerId)
+      : null;
+
+    return new AppError(
+      409,
+      'ACTIVE_ENROLLMENT_CONFLICT',
+      `You are already enrolled in "${otherCareer?.title || 'another career path'}". Confirm switching to replace your active course.`,
+      {
+        activeCareer: {
+          careerId: otherEnrollment?.careerId ? String(otherEnrollment.careerId) : null,
+          slug: otherCareer?.slug || null,
+          title: otherCareer?.title || 'Unavailable career path',
+        },
+      },
+    );
   }
 
   return {
@@ -110,9 +148,11 @@ export function createEnrollmentService({
       return { enrollments: items };
     },
 
-    async enrollStudentInCareer({ userId, careerId }) {
+    async enrollStudentInCareer({ userId, careerId, body }) {
       const userObjectId = parseObjectId(String(userId), 'user ID');
       const careerObjectId = parseObjectId(careerId, 'career ID');
+      const { replaceExisting } = parseEnrollOptions(body);
+      const now = getNow();
 
       const career = await discoveryRepo.findCareerById(careerObjectId);
       if (!career) {
@@ -125,25 +165,67 @@ export function createEnrollmentService({
       }
 
       const categoriesById = new Map([[String(category._id), category]]);
-      const [[evaluation], completedTopicIds] = await Promise.all([
+      const [[evaluation], completedTopicIds, activeList] = await Promise.all([
         evaluateCareersCatalog({
           careers: [career],
           categoriesById,
           discoveryRepo,
-          now: getNow(),
+          now,
         }),
         readCompletedTopicIds(userObjectId),
+        enrollmentRepo.listActiveByUserId(userObjectId),
       ]);
 
       if (!evaluation?.eligible) {
         throw new AppError(404, 'NOT_FOUND', 'Career not found');
       }
 
-      const saved = await enrollmentRepo.activateEnrollment({
-        userId: userObjectId,
-        careerId: career._id,
-        now: getNow(),
-      });
+      const otherActive = activeList.find((item) => !item.careerId.equals(career._id)) || null;
+      if (otherActive && !replaceExisting) {
+        throw await buildConflictError(otherActive);
+      }
+
+      let switchedFromCareer = null;
+      if (otherActive && replaceExisting) {
+        const prevCareer = await discoveryRepo.findCareerById(otherActive.careerId);
+        switchedFromCareer = {
+          careerId: String(otherActive.careerId),
+          slug: prevCareer?.slug || null,
+          title: prevCareer?.title || 'Unavailable career path',
+        };
+        await enrollmentRepo.deactivateOtherActiveEnrollments({
+          userId: userObjectId,
+          exceptCareerId: career._id,
+          now,
+        });
+      }
+
+      let saved;
+      try {
+        saved = await enrollmentRepo.activateEnrollment({
+          userId: userObjectId,
+          careerId: career._id,
+          now,
+        });
+      } catch (err) {
+        if (err?.code === 'ACTIVE_ENROLLMENT_CONFLICT') {
+          if (!replaceExisting) {
+            throw await buildConflictError(err.activeEnrollment);
+          }
+          await enrollmentRepo.deactivateOtherActiveEnrollments({
+            userId: userObjectId,
+            exceptCareerId: career._id,
+            now,
+          });
+          saved = await enrollmentRepo.activateEnrollment({
+            userId: userObjectId,
+            careerId: career._id,
+            now,
+          });
+        } else {
+          throw err;
+        }
+      }
 
       const { progress, continueLearning } = calculateRoadmapProgress({
         nodes: evaluation.roadmap.nodes,
@@ -153,6 +235,7 @@ export function createEnrollmentService({
       });
 
       return {
+        switchedFromCareer,
         enrollment: {
           id: String(saved._id),
           careerId: String(saved.careerId),

@@ -380,16 +380,15 @@ describe('06B roadmap read, manual progress mutations, and shared-topic sync on 
   });
 
   it('handles concurrent completion safely, supports out-of-order completion, and synchronizes shared topics across roadmaps', async () => {
-    // Student A enrolls in ALL 4 launch career paths simultaneously
-    for (const slug of ['full-stack-developer', 'genai-llm-engineer', 'devops-engineer', 'data-analyst']) {
-      await request(app)
-        .put(`/api/v1/me/enrollments/${careersBySlug.get(slug)._id}`)
-        .set('Cookie', studentACookie)
-        .set('Origin', config.clientOrigin)
-        .expect(200);
-    }
+    // Student A starts active course on GenAI / LLM Engineer
+    await request(app)
+      .put(`/api/v1/me/enrollments/${careersBySlug.get('genai-llm-engineer')._id}`)
+      .set('Cookie', studentACookie)
+      .set('Origin', config.clientOrigin)
+      .send({ replaceExisting: true })
+      .expect(200);
 
-    // Verify new DevOps dependency do-ci -> do-deploy is present
+    // Verify new DevOps dependency do-ci -> do-deploy is present even when browsing unenrolled DevOps
     const devopsMapRes = await request(app)
       .get('/api/v1/careers/devops-engineer/roadmap')
       .set('Cookie', studentACookie)
@@ -422,7 +421,7 @@ describe('06B roadmap read, manual progress mutations, and shared-topic sync on 
       1,
     );
 
-    // Verify python-basics updates GenAI (1/9 = 11%, skips to git-basics) AND Data Analyst (1/8 = 13%, pandas remains false)
+    // Verify python-basics updates GenAI (1/9 = 11%, skips to git-basics) AND unenrolled Data Analyst (1/8 = 13%, pandas remains false)
     const genaiAfterPy = await request(app)
       .get('/api/v1/careers/genai-llm-engineer/roadmap')
       .set('Cookie', studentACookie)
@@ -440,53 +439,60 @@ describe('06B roadmap read, manual progress mutations, and shared-topic sync on 
       false,
     );
 
-    // 2. Completing git-basics updates ALL FOUR roadmaps and skips git-basics in Continue Learning
+    // 2. Completing git-basics while active in GenAI syncs ALL FOUR roadmaps immediately
     await request(app)
       .put('/api/v1/me/progress/git-basics')
       .set('Cookie', studentACookie)
       .set('Origin', config.clientOrigin)
       .expect(200);
 
-    const enrollmentsAfterGit = await request(app)
-      .get('/api/v1/me/enrollments')
-      .set('Cookie', studentACookie)
-      .expect(200);
-    const bySlug = Object.fromEntries(enrollmentsAfterGit.body.data.enrollments.map((e) => [e.slug, e]));
-    assert.deepEqual(bySlug['full-stack-developer'].progress, { completedRequired: 1, totalRequired: 10, percentage: 10 });
-    assert.equal(bySlug['full-stack-developer'].continueLearning.topicId, 'web-html-css');
-    assert.deepEqual(bySlug['genai-llm-engineer'].progress, { completedRequired: 2, totalRequired: 9, percentage: 22 });
-    assert.equal(bySlug['genai-llm-engineer'].continueLearning.topicId, 'http-api-basics');
-    assert.deepEqual(bySlug['devops-engineer'].progress, { completedRequired: 1, totalRequired: 9, percentage: 11 });
-    assert.equal(bySlug['devops-engineer'].continueLearning.topicId, 'linux-shell-basics');
-    assert.deepEqual(bySlug['data-analyst'].progress, { completedRequired: 2, totalRequired: 8, percentage: 25 });
-    assert.equal(bySlug['data-analyst'].continueLearning.topicId, 'spreadsheet-analysis');
+    const [fsAfterGit, genaiAfterGit, devopsAfterGit, daAfterGit] = await Promise.all([
+      request(app).get('/api/v1/careers/full-stack-developer/roadmap').set('Cookie', studentACookie).expect(200),
+      request(app).get('/api/v1/careers/genai-llm-engineer/roadmap').set('Cookie', studentACookie).expect(200),
+      request(app).get('/api/v1/careers/devops-engineer/roadmap').set('Cookie', studentACookie).expect(200),
+      request(app).get('/api/v1/careers/data-analyst/roadmap').set('Cookie', studentACookie).expect(200),
+    ]);
+    assert.deepEqual(fsAfterGit.body.data.progress, { completedRequired: 1, totalRequired: 10, percentage: 10 });
+    assert.equal(fsAfterGit.body.data.continueLearning.topicId, 'web-html-css');
+    assert.deepEqual(genaiAfterGit.body.data.progress, { completedRequired: 2, totalRequired: 9, percentage: 22 });
+    assert.equal(genaiAfterGit.body.data.continueLearning.topicId, 'http-api-basics');
+    assert.deepEqual(devopsAfterGit.body.data.progress, { completedRequired: 1, totalRequired: 9, percentage: 11 });
+    assert.equal(devopsAfterGit.body.data.continueLearning.topicId, 'linux-shell-basics');
+    assert.deepEqual(daAfterGit.body.data.progress, { completedRequired: 2, totalRequired: 8, percentage: 25 });
+    assert.equal(daAfterGit.body.data.continueLearning.topicId, 'spreadsheet-analysis');
 
-    // 3. Completing docker-basics updates Full-Stack (2/10) and DevOps (2/9) only
+    // 3. Switch active course to Full-Stack Developer (preserves shared progress!) and complete docker-basics
+    await request(app)
+      .put(`/api/v1/me/enrollments/${careersBySlug.get('full-stack-developer')._id}`)
+      .set('Cookie', studentACookie)
+      .set('Origin', config.clientOrigin)
+      .send({ replaceExisting: true })
+      .expect(200);
+
     await request(app)
       .put('/api/v1/me/progress/docker-basics')
       .set('Cookie', studentACookie)
       .set('Origin', config.clientOrigin)
       .expect(200);
 
-    const enrollmentsAfterDocker = await request(app)
-      .get('/api/v1/me/enrollments')
-      .set('Cookie', studentACookie)
-      .expect(200);
-    const afterDockerBySlug = Object.fromEntries(
-      enrollmentsAfterDocker.body.data.enrollments.map((e) => [e.slug, e]),
-    );
-    assert.deepEqual(afterDockerBySlug['full-stack-developer'].progress, {
+    const [fsAfterDocker, devopsAfterDocker, genaiAfterDocker, daAfterDocker] = await Promise.all([
+      request(app).get('/api/v1/careers/full-stack-developer/roadmap').set('Cookie', studentACookie).expect(200),
+      request(app).get('/api/v1/careers/devops-engineer/roadmap').set('Cookie', studentACookie).expect(200),
+      request(app).get('/api/v1/careers/genai-llm-engineer/roadmap').set('Cookie', studentACookie).expect(200),
+      request(app).get('/api/v1/careers/data-analyst/roadmap').set('Cookie', studentACookie).expect(200),
+    ]);
+    assert.deepEqual(fsAfterDocker.body.data.progress, {
       completedRequired: 2,
       totalRequired: 10,
       percentage: 20,
     });
-    assert.deepEqual(afterDockerBySlug['devops-engineer'].progress, {
+    assert.deepEqual(devopsAfterDocker.body.data.progress, {
       completedRequired: 2,
       totalRequired: 9,
       percentage: 22,
     });
-    assert.equal(afterDockerBySlug['genai-llm-engineer'].progress.completedRequired, 2);
-    assert.equal(afterDockerBySlug['data-analyst'].progress.completedRequired, 2);
+    assert.equal(genaiAfterDocker.body.data.progress.completedRequired, 2);
+    assert.equal(daAfterDocker.body.data.progress.completedRequired, 2);
 
     // 4. Out-of-order completion: mark capstone full-stack-project directly while prior nodes incomplete
     await request(app)
@@ -517,14 +523,14 @@ describe('06B roadmap read, manual progress mutations, and shared-topic sync on 
 
   it('preserves progress during unenrollment/unavailability, blocks unavailable details, and reaches 100%', async () => {
     const daCareer = careersBySlug.get('data-analyst');
-    const genaiCareer = careersBySlug.get('genai-llm-engineer');
 
-    // Unenroll Student A from GenAI; topicProgress (python-basics, git-basics) stays preserved on Data Analyst
+    // Switch Student A to Data Analyst; previously completed python-basics & git-basics stay preserved
     await request(app)
-      .delete(`/api/v1/me/enrollments/${genaiCareer._id}`)
+      .put(`/api/v1/me/enrollments/${daCareer._id}`)
       .set('Cookie', studentACookie)
       .set('Origin', config.clientOrigin)
-      .expect(204);
+      .send({ replaceExisting: true })
+      .expect(200);
 
     // Temporarily clear publishedRoadmapId on Data Analyst
     await db

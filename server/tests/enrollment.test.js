@@ -197,10 +197,13 @@ describe('05C enrollment model, concurrency, isolation, and API contracts', { sk
     if (dbDir) fs.rmSync(dbDir, { recursive: true, force: true });
   });
 
-  it('enforces enrollments $jsonSchema and unique/query indexes', async () => {
+  it('enforces enrollments $jsonSchema and unique/single-active partial indexes', async () => {
     const indexes = await db.collection(ENROLLMENTS_COLLECTION).indexes();
     assert.equal(indexes.find((i) => i.name === 'uniq_enrollments_user_career')?.unique, true);
     assert.ok(indexes.find((i) => i.name === 'idx_enrollments_user_active'));
+    const singleActiveIdx = indexes.find((i) => i.name === 'uniq_enrollments_user_single_active');
+    assert.equal(singleActiveIdx?.unique, true);
+    assert.deepEqual(singleActiveIdx?.partialFilterExpression, { active: true });
 
     await assert.rejects(() =>
       db.collection(ENROLLMENTS_COLLECTION).insertOne({
@@ -261,7 +264,7 @@ describe('05C enrollment model, concurrency, isolation, and API contracts', { sk
       .expect(404);
   });
 
-  it('handles concurrent enrollment without duplicates, supports multi-career enrollment, soft-unenroll, and reactivation', async () => {
+  it('handles concurrent enrollment without duplicates, enforces single active course with confirm-to-switch, soft-unenroll, and reactivation', async () => {
     // Seed a simulated topicProgress record to prove enrollment lifecycle never modifies or deletes progress
     await db.collection('topicProgress').insertOne({
       userId: new ObjectId(studentAId),
@@ -283,6 +286,7 @@ describe('05C enrollment model, concurrency, isolation, and API contracts', { sk
       assert.equal(res.headers['cache-control'], 'no-store');
       assert.equal(res.body.data.enrollment.slug, 'full-stack-developer');
       assert.equal(res.body.data.enrollment.active, true);
+      assert.equal(res.body.data.switchedFromCareer, null);
     }
 
     const totalDocs = await db
@@ -292,19 +296,45 @@ describe('05C enrollment model, concurrency, isolation, and API contracts', { sk
 
     const firstId = concurrentResults[0].body.data.enrollment.id;
 
-    // Enroll simultaneously in a second career (genai-llm-engineer)
+    // Invalid body payload rejected with 400
+    await request(app)
+      .put(`/api/v1/me/enrollments/${genaiCareer._id}`)
+      .set('Cookie', studentACookie)
+      .set('Origin', config.clientOrigin)
+      .send({ replaceExisting: 'yes' })
+      .expect(400);
+
+    // Enrolling in a second career without replaceExisting returns 409 ACTIVE_ENROLLMENT_CONFLICT
+    const conflictRes = await request(app)
+      .put(`/api/v1/me/enrollments/${genaiCareer._id}`)
+      .set('Cookie', studentACookie)
+      .set('Origin', config.clientOrigin)
+      .expect(409);
+    assert.equal(conflictRes.body.error.code, 'ACTIVE_ENROLLMENT_CONFLICT');
+    assert.equal(conflictRes.body.error.details.activeCareer.slug, 'full-stack-developer');
+
+    // Confirm switching with replaceExisting: true deactivates Full-Stack and activates GenAI
     const genaiRes = await request(app)
       .put(`/api/v1/me/enrollments/${genaiCareer._id}`)
       .set('Cookie', studentACookie)
       .set('Origin', config.clientOrigin)
+      .send({ replaceExisting: true })
       .expect(200);
     assert.equal(genaiRes.body.data.enrollment.slug, 'genai-llm-engineer');
+    assert.equal(genaiRes.body.data.switchedFromCareer.slug, 'full-stack-developer');
 
     const listRes = await request(app)
       .get('/api/v1/me/enrollments')
       .set('Cookie', studentACookie)
       .expect(200);
-    assert.equal(listRes.body.data.enrollments.length, 2);
+    assert.equal(listRes.body.data.enrollments.length, 1);
+    assert.equal(listRes.body.data.enrollments[0].slug, 'genai-llm-engineer');
+
+    const deactivatedFsDoc = await db
+      .collection(ENROLLMENTS_COLLECTION)
+      .findOne({ userId: new ObjectId(studentAId), careerId: fullStackCareer._id });
+    assert.equal(deactivatedFsDoc.active, false);
+    assert.ok(deactivatedFsDoc.unenrolledAt instanceof Date);
 
     // Cross-student isolation: Student B sees 0 enrollments and cannot deactivate Student A's enrollment
     const listBRes = await request(app)
@@ -314,37 +344,31 @@ describe('05C enrollment model, concurrency, isolation, and API contracts', { sk
     assert.deepEqual(listBRes.body.data.enrollments, []);
 
     await request(app)
-      .delete(`/api/v1/me/enrollments/${fullStackCareer._id}`)
+      .delete(`/api/v1/me/enrollments/${genaiCareer._id}`)
       .set('Cookie', studentBCookie)
       .set('Origin', config.clientOrigin)
       .expect(204);
 
-    // Student A's enrollment remains intact
+    // Student A's active enrollment remains intact
     const listAAfterB = await request(app)
       .get('/api/v1/me/enrollments')
       .set('Cookie', studentACookie)
       .expect(200);
-    assert.equal(listAAfterB.body.data.enrollments.length, 2);
+    assert.equal(listAAfterB.body.data.enrollments.length, 1);
 
-    // Student A soft-unenrolls from Full-Stack (204 No Content, repeatable)
+    // Student A soft-unenrolls from GenAI (204 No Content, repeatable)
     await request(app)
-      .delete(`/api/v1/me/enrollments/${fullStackCareer._id}`)
+      .delete(`/api/v1/me/enrollments/${genaiCareer._id}`)
       .set('Cookie', studentACookie)
       .set('Origin', config.clientOrigin)
       .expect(204);
     await request(app)
-      .delete(`/api/v1/me/enrollments/${fullStackCareer._id}`)
+      .delete(`/api/v1/me/enrollments/${genaiCareer._id}`)
       .set('Cookie', studentACookie)
       .set('Origin', config.clientOrigin)
       .expect(204);
 
-    const deactivatedDoc = await db
-      .collection(ENROLLMENTS_COLLECTION)
-      .findOne({ userId: new ObjectId(studentAId), careerId: fullStackCareer._id });
-    assert.equal(deactivatedDoc.active, false);
-    assert.ok(deactivatedDoc.unenrolledAt instanceof Date);
-
-    // Re-enroll reactivates the exact same document _id instead of creating a duplicate
+    // Re-enroll into Full-Stack reactivates the exact same original document _id without creating duplicates
     const reactivatedRes = await request(app)
       .put(`/api/v1/me/enrollments/${fullStackCareer._id}`)
       .set('Cookie', studentACookie)
@@ -359,14 +383,22 @@ describe('05C enrollment model, concurrency, isolation, and API contracts', { sk
       1,
     );
 
-    // Verify topicProgress remained completely intact across all operations
+    // Verify topicProgress remained completely intact across all switches and unenrollments
     const progressDoc = await db
       .collection('topicProgress')
       .findOne({ userId: new ObjectId(studentAId), topicId: 'git-basics' });
     assert.ok(progressDoc);
   });
 
-  it('keeps unavailable enrollments visible without leaking content and allows student unenrollment', async () => {
+  it('keeps unavailable enrollment visible without leaking content and allows student switching or unenrollment', async () => {
+    // Switch Student A to genaiCareer first
+    await request(app)
+      .put(`/api/v1/me/enrollments/${genaiCareer._id}`)
+      .set('Cookie', studentACookie)
+      .set('Origin', config.clientOrigin)
+      .send({ replaceExisting: true })
+      .expect(200);
+
     // Clear publishedRoadmapId manually on genaiCareer to simulate temporary unpublication
     await db
       .collection('careers')

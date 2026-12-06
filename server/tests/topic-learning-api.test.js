@@ -369,8 +369,14 @@ describe('08A Student topic API, career context, authorization & hygiene project
     if (dbDir) fs.rmSync(dbDir, { recursive: true, force: true });
   });
 
-  it('enforces auth (401), student RBAC (403), Cache-Control, validation (400), and fail-closed topic eligibility (404)', async () => {
-    await request(app).get('/api/v1/topics/git-basics').expect(401);
+  it('enforces auth (401 UNAUTHENTICATED), student RBAC (403), Cache-Control, CSP/Referrer-Policy headers, validation (400), and fail-closed topic eligibility (404)', async () => {
+    const unauthRes = await request(app).get('/api/v1/topics/git-basics').expect(401);
+    assert.equal(unauthRes.body?.error?.code, 'UNAUTHENTICATED');
+    assert.equal(unauthRes.headers['referrer-policy'], 'strict-origin-when-cross-origin');
+    const csp = unauthRes.headers['content-security-policy'] || '';
+    assert.match(csp, /script-src[^;]*https:\/\/www\.youtube\.com/);
+    assert.match(csp, /frame-src[^;]*https:\/\/www\.youtube-nocookie\.com/);
+    assert.match(csp, /img-src[^;]*https:\/\/i\.ytimg\.com/);
 
     const adminRes = await request(app)
       .get('/api/v1/topics/git-basics')

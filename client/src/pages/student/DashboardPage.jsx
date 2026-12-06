@@ -37,26 +37,31 @@ function buildRoadmapTargetPath(slug, continueLearning) {
   return `/roadmaps/${slug}`;
 }
 
+function isCareerComplete(item) {
+  return Boolean(item?.available && item?.progress?.percentage === 100);
+}
+
 function renderContinueLearningLabel(continueLearning) {
   if (!continueLearning) {
     return null;
   }
   if (continueLearning.type === 'topic') {
-    return `Next up: ${continueLearning.title}`;
+    return `Next Required Topic: ${continueLearning.title}`;
   }
-  return 'All required topics completed — ready for roadmap review';
+  return 'All required canonical topics completed';
 }
 
 function ProgressSummary({ title, progress, continueLearning }) {
   if (!progress) {
     return null;
   }
+  const completedAll = progress.percentage === 100;
   const continueText = renderContinueLearningLabel(continueLearning);
 
   return (
     <div className="ss-progress">
       <div className="ss-progress__header">
-        <span className="ss-progress__label">Required Progress</span>
+        <span className="ss-progress__label">Required Topic Progress</span>
         <span className="ss-progress__value">
           {progress.completedRequired} of {progress.totalRequired} ({progress.percentage}%)
         </span>
@@ -70,22 +75,25 @@ function ProgressSummary({ title, progress, continueLearning }) {
         aria-label={`${title} completion progress`}
       >
         <div
-          className="ss-progress__fill"
+          className={`ss-progress__fill${completedAll ? ' ss-progress__fill--complete' : ''}`}
           style={{ width: `${progress.percentage}%` }}
         />
       </div>
       {continueText ? (
-        <p className="ss-progress__continue">{continueText}</p>
+        <p className={`ss-progress__continue${completedAll ? ' ss-progress__continue--complete' : ''}`}>
+          {continueText}
+        </p>
       ) : null}
     </div>
   );
 }
 
 /**
- * Student learning dashboard listing active enrollments, multi-path switching, and safe unenrollment.
+ * Student learning dashboard focused on the student's single active career course,
+ * authoritative required-topic progress, Up Next continuation, and safe switching/unenrollment.
  */
 export function DashboardPage() {
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const navigate = useNavigate();
 
   const { status, data, error, retry } = useAsyncResource(
@@ -94,25 +102,18 @@ export function DashboardPage() {
   );
 
   const enrollments = data?.enrollments || [];
-  const [selectedCareerId, setSelectedCareerId] = useState(null);
+  const activeCourse = enrollments[0] || null;
+
   const [pendingUnenroll, setPendingUnenroll] = useState(null);
   const [unenrolling, setUnenrolling] = useState(false);
   const [unenrollError, setUnenrollError] = useState(null);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
 
   useEffect(() => {
-    if (enrollments.length === 0) {
-      setSelectedCareerId(null);
-      return;
+    if (status === 'error' && error?.status === 401) {
+      refreshSession();
     }
-    const stillExists = enrollments.some((item) => item.careerId === selectedCareerId);
-    if (!stillExists) {
-      setSelectedCareerId(enrollments[0].careerId);
-    }
-  }, [enrollments, selectedCareerId]);
-
-  const activeSelection =
-    enrollments.find((item) => item.careerId === selectedCareerId) || enrollments[0] || null;
+  }, [status, error, refreshSession]);
 
   const handleConfirmUnenroll = async () => {
     if (!pendingUnenroll || unenrolling) {
@@ -125,14 +126,27 @@ export function DashboardPage() {
       await unenrollFromCareer(pendingUnenroll.careerId);
       const removedTitle = pendingUnenroll.title;
       setPendingUnenroll(null);
-      setFeedbackMessage(`Removed ${removedTitle} from your active enrollments.`);
+      setFeedbackMessage(
+        `Removed ${removedTitle} from your active course. Completed canonical topics stay saved.`,
+      );
       retry();
     } catch (err) {
+      if (err?.status === 401) {
+        setPendingUnenroll(null);
+        refreshSession();
+        return;
+      }
       setUnenrollError(err?.message || 'Unable to unenroll right now. Please try again.');
     } finally {
       setUnenrolling(false);
     }
   };
+
+  const activeAvailable = Boolean(activeCourse?.available);
+  const activeComplete = isCareerComplete(activeCourse);
+  const completedRequired = activeAvailable ? activeCourse.progress?.completedRequired || 0 : 0;
+  const totalRequired = activeAvailable ? activeCourse.progress?.totalRequired || 0 : 0;
+  const remainingRequired = Math.max(0, totalRequired - completedRequired);
 
   return (
     <div className="ss-dashboard">
@@ -140,18 +154,72 @@ export function DashboardPage() {
         <div className="ss-dashboard__hero-copy">
           <span className="ss-dashboard__eyebrow">Student Workspace</span>
           <h1 className="ss-dashboard__title">
-            {user?.name ? `${user.name}'s Learning Dashboard` : 'Your Learning Dashboard'}
+            {user?.name ? `Welcome back, ${user.name}` : 'Your Learning Dashboard'}
           </h1>
           <p className="ss-dashboard__lead">
-            Manage your enrolled IT career paths, switch focus freely across tracks, and review
-            required topic estimates.
+            Focus on one active career track at a time, pick up right where you left off, and switch
+            paths anytime without losing your saved progress.
           </p>
+
+          <div className="ss-dashboard__hero-actions">
+            {activeAvailable && activeCourse?.slug ? (
+              <Link
+                to={buildContinueTargetPath(activeCourse.slug, activeCourse.continueLearning)}
+                className="ss-dashboard__gold-cta"
+              >
+                {activeCourse.continueLearning?.type === 'topic'
+                  ? 'Continue learning'
+                  : 'Open roadmap'}
+              </Link>
+            ) : (
+              <Link to="/categories" className="ss-dashboard__gold-cta">
+                Choose a course
+              </Link>
+            )}
+            <Link to="/categories" className="ss-dashboard__explore-link">
+              {activeCourse ? 'Switch course' : 'Explore Careers'}
+            </Link>
+          </div>
         </div>
-        <div className="ss-dashboard__hero-actions">
-          <Link to="/categories" className="ss-dashboard__explore-link">
-            Explore Career Categories
-          </Link>
-        </div>
+
+        {activeAvailable && activeCourse ? (
+          <aside className="ss-dashboard__up-next" aria-label="Up next in your course">
+            <span className="ss-dashboard__up-next-eyebrow">
+              {activeComplete ? 'All Topics Completed' : 'Up Next'}
+            </span>
+            <p className="ss-dashboard__up-next-title">
+              {activeCourse.continueLearning?.type === 'topic'
+                ? activeCourse.continueLearning.title
+                : activeCourse.title}
+            </p>
+            <p className="ss-dashboard__up-next-meta">
+              {activeCourse.title} · {completedRequired} of {totalRequired} required topics
+            </p>
+            <div
+              className="ss-dashboard__up-next-bar"
+              role="progressbar"
+              aria-valuenow={activeCourse.progress?.percentage || 0}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Active course progress"
+            >
+              <div
+                className="ss-dashboard__up-next-fill"
+                style={{ width: `${activeCourse.progress?.percentage || 0}%` }}
+              />
+            </div>
+            {activeCourse.slug ? (
+              <Link
+                to={buildContinueTargetPath(activeCourse.slug, activeCourse.continueLearning)}
+                className="ss-dashboard__up-next-link"
+              >
+                {activeCourse.continueLearning?.type === 'topic'
+                  ? 'Open topic →'
+                  : 'Review roadmap →'}
+              </Link>
+            ) : null}
+          </aside>
+        ) : null}
       </header>
 
       {feedbackMessage ? (
@@ -164,246 +232,216 @@ export function DashboardPage() {
         <StateMessage
           status="loading"
           title="Loading your dashboard"
-          message="Checking your active career enrollments."
+          message="Checking your active career course and authoritative roadmap progress."
         />
       ) : null}
 
       {status === 'error' ? (
         <StateMessage
           status="error"
-          title="Unable to load enrollments"
-          message={error?.message || 'Could not retrieve your enrolled career paths right now.'}
+          title="Unable to load active course"
+          message={error?.message || 'Could not retrieve your enrolled career path right now.'}
           actionLabel="Try again"
           onAction={retry}
         />
       ) : null}
 
-      {status === 'success' && enrollments.length === 0 ? (
+      {status === 'success' && !activeCourse ? (
         <StateMessage
           status="empty"
-          title="No active career enrollments yet"
-          message="Browse published categories and enroll in one or more structured career paths to organize your learning."
-          actionLabel="Explore career categories"
+          title="No active career course selected yet"
+          message="Browse curated IT categories and choose one career path to focus on at a time."
+          actionLabel="Explore Careers"
           onAction={() => navigate('/categories')}
         />
       ) : null}
 
-      {status === 'success' && enrollments.length > 0 ? (
+      {status === 'success' && activeCourse ? (
         <>
-          <section aria-labelledby="active-path-heading" className="ss-dashboard__focus-panel">
-            <div className="ss-dashboard__focus-top">
-              <h2 id="active-path-heading">Active Path Focus</h2>
-              <span className="ss-dashboard__count-pill">
-                {formatCountLabel(enrollments.length, 'enrolled path', 'enrolled paths')}
+          <section aria-label="Course progress summary" className="ss-dashboard__metrics-grid">
+            <article className="ss-dashboard__metric-card">
+              <span className="ss-dashboard__metric-badge ss-dashboard__metric-badge--sage">
+                1/1
               </span>
-            </div>
-
-            <div
-              className="ss-dashboard__switcher"
-              role="group"
-              aria-label="Switch active enrolled career path"
-            >
-              {enrollments.map((item) => {
-                const isSelected = activeSelection?.careerId === item.careerId;
-                return (
-                  <button
-                    key={item.careerId}
-                    type="button"
-                    aria-pressed={isSelected}
-                    className={`ss-dashboard__switch-btn${
-                      isSelected ? ' ss-dashboard__switch-btn--active' : ''
-                    }`}
-                    onClick={() => setSelectedCareerId(item.careerId)}
-                  >
-                    <span>{item.title}</span>
-                    {!item.available ? (
-                      <span className="ss-dashboard__switch-tag">Unavailable</span>
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-
-            {activeSelection ? (
-              <div className="ss-dashboard__spotlight">
-                {activeSelection.available ? (
-                  <>
-                    <div className="ss-dashboard__spotlight-copy">
-                      <span className="ss-dashboard__spotlight-label">
-                        {activeSelection.category?.name || 'Career Path'}
-                      </span>
-                      <h3 className="ss-dashboard__spotlight-title">{activeSelection.title}</h3>
-                      <p className="ss-dashboard__spotlight-meta">
-                        {formatEstimatedEffort(
-                          activeSelection.estimatedHours,
-                          activeSelection.estimatedMinutes,
-                        )}{' '}
-                        ·{' '}
-                        {formatCountLabel(
-                          activeSelection.requiredTopicCount,
-                          'required topic',
-                          'required topics',
-                        )}
-                      </p>
-                      <ProgressSummary
-                        title={activeSelection.title}
-                        progress={activeSelection.progress}
-                        continueLearning={activeSelection.continueLearning}
-                      />
-                    </div>
-                    <div className="ss-dashboard__spotlight-actions">
-                      {activeSelection.slug ? (
-                        <Link
-                          to={buildContinueTargetPath(
-                            activeSelection.slug,
-                            activeSelection.continueLearning,
-                          )}
-                          className="ss-dashboard__overview-link"
-                        >
-                          {activeSelection.continueLearning?.type === 'topic'
-                            ? 'Continue Learning'
-                            : 'Open Roadmap Overview'}
-                        </Link>
-                      ) : null}
-                      {activeSelection.slug &&
-                      activeSelection.continueLearning?.type === 'topic' ? (
-                        <Link
-                          to={buildRoadmapTargetPath(
-                            activeSelection.slug,
-                            activeSelection.continueLearning,
-                          )}
-                          className="ss-dashboard__secondary-link"
-                        >
-                          Open Roadmap
-                        </Link>
-                      ) : null}
-                      <Link
-                        to={`/careers/${activeSelection.slug}`}
-                        className="ss-dashboard__secondary-link"
-                      >
-                        Career Overview
-                      </Link>
-                    </div>
-                  </>
-                ) : (
-                  <div className="ss-dashboard__spotlight-copy">
-                    <span className="ss-dashboard__unavailable-pill">Currently unavailable</span>
-                    <h3 className="ss-dashboard__spotlight-title">{activeSelection.title}</h3>
-                    <p className="ss-dashboard__spotlight-note">
-                      This career path is temporarily unavailable while its roadmap or learning
-                      resources are being updated. Your enrollment remains preserved, or you can
-                      unenroll safely below.
-                    </p>
-                  </div>
-                )}
+              <div>
+                <p className="ss-dashboard__metric-val">{enrollments.length}</p>
+                <p className="ss-dashboard__metric-label">Active career course</p>
               </div>
-            ) : null}
+            </article>
+
+            <article className="ss-dashboard__metric-card">
+              <span className="ss-dashboard__metric-badge ss-dashboard__metric-badge--forest">
+                Done
+              </span>
+              <div>
+                <p className="ss-dashboard__metric-val">
+                  {activeAvailable ? completedRequired : '—'}
+                </p>
+                <p className="ss-dashboard__metric-label">Topics completed</p>
+              </div>
+            </article>
+
+            <article className="ss-dashboard__metric-card">
+              <span className="ss-dashboard__metric-badge ss-dashboard__metric-badge--sand">
+                Left
+              </span>
+              <div>
+                <p className="ss-dashboard__metric-val">
+                  {activeAvailable ? remainingRequired : '—'}
+                </p>
+                <p className="ss-dashboard__metric-label">Remaining required topics</p>
+              </div>
+            </article>
+
+            <article className="ss-dashboard__metric-card">
+              <span className="ss-dashboard__metric-badge ss-dashboard__metric-badge--gold">
+                Est.
+              </span>
+              <div>
+                <p className="ss-dashboard__metric-val">
+                  {activeAvailable && activeCourse.estimatedHours
+                    ? `~${activeCourse.estimatedHours} hrs`
+                    : '—'}
+                </p>
+                <p className="ss-dashboard__metric-label">Approx. curriculum effort</p>
+              </div>
+            </article>
           </section>
 
           <section aria-labelledby="enrolled-careers-heading" className="ss-dashboard__list-section">
-            <h2 id="enrolled-careers-heading">Enrolled Career Paths</h2>
-            <div className="ss-dashboard__grid">
-              {enrollments.map((item) => {
-                const isSelected = activeSelection?.careerId === item.careerId;
-                return (
-                  <article
-                    key={item.careerId}
-                    className={`ss-enrolled-card${
-                      isSelected ? ' ss-enrolled-card--selected' : ''
-                    }${!item.available ? ' ss-enrolled-card--unavailable' : ''}`}
-                  >
-                    <div className="ss-enrolled-card__top">
-                      <span className="ss-enrolled-card__category">
-                        {item.category?.name || 'Career Track'}
-                      </span>
-                      {item.available ? (
-                        <span className="ss-enrolled-card__status">Enrolled</span>
-                      ) : (
-                        <span className="ss-enrolled-card__status ss-enrolled-card__status--unavailable">
-                          Currently unavailable
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="ss-enrolled-card__title">{item.title}</h3>
-
-                    {item.available ? (
-                      <>
-                        <dl className="ss-enrolled-card__metrics">
-                          <div>
-                            <dt>Estimated Effort</dt>
-                            <dd>
-                              {formatEstimatedEffort(item.estimatedHours, item.estimatedMinutes)}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt>Required Scope</dt>
-                            <dd>
-                              {formatCountLabel(
-                                item.requiredTopicCount,
-                                'canonical topic',
-                                'canonical topics',
-                              )}
-                            </dd>
-                          </div>
-                        </dl>
-                        <ProgressSummary
-                          title={item.title}
-                          progress={item.progress}
-                          continueLearning={item.continueLearning}
-                        />
-                      </>
-                    ) : (
-                      <p className="ss-enrolled-card__unavailable-note">
-                        Learning details are temporarily hidden while this career path is under
-                        review.
-                      </p>
-                    )}
-
-                    <div className="ss-enrolled-card__actions">
-                      <Button
-                        variant={isSelected ? 'secondary' : 'ghost'}
-                        size="sm"
-                        aria-pressed={isSelected}
-                        onClick={() => setSelectedCareerId(item.careerId)}
-                      >
-                        {isSelected ? 'Focused' : 'Focus Path'}
-                      </Button>
-
-                      {item.available && item.slug ? (
-                        <>
-                          <Link
-                            to={buildRoadmapTargetPath(item.slug, item.continueLearning)}
-                            className="ss-enrolled-card__primary-link"
-                          >
-                            {item.continueLearning?.type === 'topic'
-                              ? 'Open Roadmap'
-                              : 'Review Roadmap'}
-                          </Link>
-                          <Link
-                            to={`/careers/${item.slug}`}
-                            className="ss-enrolled-card__link"
-                          >
-                            Overview
-                          </Link>
-                        </>
-                      ) : null}
-
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          setUnenrollError(null);
-                          setPendingUnenroll(item);
-                        }}
-                      >
-                        Unenroll
-                      </Button>
-                    </div>
-                  </article>
-                );
-              })}
+            <div className="ss-dashboard__list-header">
+              <div>
+                <h2 id="enrolled-careers-heading">Your Active Career Path</h2>
+                <p className="ss-dashboard__list-subtitle">
+                  One active course at a time keeps focus sharp; switching later preserves completed
+                  topics.
+                </p>
+              </div>
             </div>
+
+            <article
+              className={`ss-enrolled-card${
+                !activeCourse.available ? ' ss-enrolled-card--unavailable' : ''
+              }${activeComplete ? ' ss-enrolled-card--complete' : ''}`}
+            >
+              <div className="ss-enrolled-card__top">
+                <span className="ss-enrolled-card__category">
+                  {activeCourse.category?.name || 'Career Track'}
+                </span>
+                {!activeCourse.available ? (
+                  <span className="ss-enrolled-card__status ss-enrolled-card__status--unavailable">
+                    Currently unavailable
+                  </span>
+                ) : activeComplete ? (
+                  <span className="ss-enrolled-card__status ss-enrolled-card__status--complete">
+                    Completed (100%)
+                  </span>
+                ) : (
+                  <span className="ss-enrolled-card__status">Active Course</span>
+                )}
+              </div>
+
+              <h3 className="ss-enrolled-card__title">{activeCourse.title}</h3>
+
+              {activeCourse.available ? (
+                <>
+                  <dl className="ss-enrolled-card__metrics">
+                    <div>
+                      <dt>Estimated Effort</dt>
+                      <dd>
+                        {formatEstimatedEffort(
+                          activeCourse.estimatedHours,
+                          activeCourse.estimatedMinutes,
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Required Scope</dt>
+                      <dd>
+                        {formatCountLabel(
+                          activeCourse.requiredTopicCount,
+                          'canonical topic',
+                          'canonical topics',
+                        )}
+                      </dd>
+                    </div>
+                  </dl>
+                  <ProgressSummary
+                    title={activeCourse.title}
+                    progress={activeCourse.progress}
+                    continueLearning={activeCourse.continueLearning}
+                  />
+                  {activeComplete ? (
+                    <p className="ss-dashboard__completion-note">
+                      You have finished every required topic in this curriculum. Open the roadmap
+                      overview to review any topic anytime.
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="ss-enrolled-card__unavailable-note">
+                  Curriculum details, roadmap links, and progress metrics are hidden while this
+                  career path is unavailable. Your completed canonical topics remain preserved, and
+                  you can switch to another course or unenroll cleanly.
+                </p>
+              )}
+
+              <div className="ss-enrolled-card__actions">
+                {activeCourse.available && activeCourse.slug ? (
+                  <>
+                    <Link
+                      to={buildContinueTargetPath(
+                        activeCourse.slug,
+                        activeCourse.continueLearning,
+                      )}
+                      className="ss-enrolled-card__primary-link"
+                    >
+                      {activeCourse.continueLearning?.type === 'topic'
+                        ? 'Continue Learning'
+                        : 'Open Roadmap Overview'}
+                    </Link>
+                    {activeCourse.continueLearning?.type === 'topic' ? (
+                      <Link
+                        to={buildRoadmapTargetPath(
+                          activeCourse.slug,
+                          activeCourse.continueLearning,
+                        )}
+                        className="ss-enrolled-card__link"
+                      >
+                        Open Roadmap
+                      </Link>
+                    ) : null}
+                    <Link
+                      to={`/careers/${activeCourse.slug}`}
+                      className="ss-enrolled-card__link"
+                    >
+                      Career Overview
+                    </Link>
+                    <Link
+                      to={`/interview/${activeCourse.slug}`}
+                      className="ss-enrolled-card__link"
+                    >
+                      Interview Prep
+                    </Link>
+                  </>
+                ) : null}
+
+                <Link to="/categories" className="ss-enrolled-card__link">
+                  Switch Course
+                </Link>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => {
+                    setUnenrollError(null);
+                    setPendingUnenroll(activeCourse);
+                  }}
+                >
+                  Unenroll
+                </Button>
+              </div>
+            </article>
           </section>
         </>
       ) : null}
@@ -411,9 +449,9 @@ export function DashboardPage() {
       <ConfirmDialog
         open={Boolean(pendingUnenroll)}
         title={pendingUnenroll ? `Unenroll from ${pendingUnenroll.title}?` : 'Confirm unenrollment'}
-        message="This deactivates your enrollment from this career path. Any previously completed canonical topics remain preserved if you re-enroll later."
+        message="This removes the course from your active dashboard. Any previously completed canonical topics remain preserved if you re-enroll later."
         confirmLabel="Yes, unenroll"
-        cancelLabel="Keep enrollment"
+        cancelLabel="Keep course"
         confirmVariant="danger"
         loading={unenrolling}
         error={unenrollError}

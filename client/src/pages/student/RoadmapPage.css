@@ -36,7 +36,7 @@
 }
 
 .ss-roadmap-hero {
-  background-color: var(--color-dark-surface);
+  background: linear-gradient(135deg, var(--color-dark-surface) 0%, #144d3c 100%);
   color: var(--color-text-on-dark);
   border: 1px solid var(--color-dark-border);
   border-radius: var(--radius-lg);

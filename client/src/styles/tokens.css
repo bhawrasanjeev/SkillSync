@@ -1,50 +1,80 @@
 :root {
-  /* Option 4 Color Palette: Deep Graphite + Vibrant Violet, Emerald & Warm Amber */
-  --color-canvas: #F8F9FC;
+  /* Core Brand Design Tokens */
+  --cream: #F5F3EC;
+  --ink: #13241D;
+  --muted: #56655D;
+  --deep: #0C3B2E;
+  --deep-hover: #14503F;
+  --sage: #6D9773;
+  --sage-ink: #3F6B4C;
+  --sage-soft: #E3ECE4;
+  --tan: #BB8A52;
+  --tan-ink: #7A5424;
+  --tan-soft: #F1E6D6;
+  --amber: #FFBA00;
+  --line: #E3E1D6;
+  --error: #B42318;
+  --field-border: #C9CDC0;
+
+  /* App Theme Aliases */
+  --color-canvas: var(--cream);
   --color-surface: #FFFFFF;
-  --color-surface-subtle: #F1F3F9;
+  --color-surface-subtle: #EFF2EC;
 
-  --color-dark-surface: #14161F;
-  --color-dark-surface-elevated: #1E2230;
-  --color-dark-border: #2F354B;
-  --color-text-on-dark: #F8FAFC;
-  --color-text-on-dark-muted: #CBD5E1;
+  --color-dark-surface: var(--deep);
+  --color-dark-surface-elevated: #174E3E;
+  --color-dark-border: #26614F;
+  --color-text-on-dark: #FAFBF8;
+  --color-text-on-dark-muted: #C9DBD3;
 
-  --color-text-primary: #14161F;
-  --color-text-secondary: #4B5565;
-  --color-border: #E2E6F0;
-  --color-border-strong: #C5CCDB;
+  --color-text-primary: var(--ink);
+  --color-text-secondary: var(--muted);
+  --color-border: var(--line);
+  --color-border-strong: var(--field-border);
 
-  --color-accent: #6D28D9;
-  --color-accent-hover: #5B21B6;
-  --color-accent-soft: #F3E8FF;
-  --color-accent-on-dark: #C4B5FD;
+  --color-accent: var(--deep);
+  --color-accent-hover: var(--deep-hover);
+  --color-accent-soft: var(--sage-soft);
+  --color-accent-on-dark: var(--amber);
 
-  --color-success: #047857;
-  --color-success-soft: #D1FAE5;
+  --color-sage: var(--sage);
+  --color-sage-strong: #4E7A5A;
+  --color-sage-soft: var(--sage-soft);
 
-  --color-highlight: #B45309;
-  --color-highlight-soft: #FEF3C7;
+  --color-sand: var(--tan);
+  --color-sand-soft: var(--tan-soft);
 
-  --color-danger: #B91C1C;
-  --color-danger-hover: #991B1B;
-  --color-danger-soft: #FEE2E2;
+  --color-gold: var(--amber);
+  --color-gold-hover: #E5A700;
+  --color-gold-soft: #FEF3D6;
+  --color-gold-ink: var(--ink);
 
-  --color-focus: #6D28D9;
-  --color-focus-on-dark: #C4B5FD;
+  --color-success: var(--deep);
+  --color-success-soft: var(--sage-soft);
+
+  --color-highlight: var(--tan-ink);
+  --color-highlight-soft: var(--tan-soft);
+
+  --color-danger: var(--error);
+  --color-danger-hover: #912018;
+  --color-danger-soft: #FDECEA;
+
+  --color-focus: var(--deep);
+  --color-focus-on-dark: var(--amber);
 
   /* Category accents */
-  --color-cat-web: #6D28D9;
-  --color-cat-web-soft: #F3E8FF;
-  --color-cat-ai: #0369A1;
-  --color-cat-ai-soft: #E0F2FE;
-  --color-cat-devops: #047857;
-  --color-cat-devops-soft: #D1FAE5;
-  --color-cat-data: #C2410C;
-  --color-cat-data-soft: #FFEDD5;
+  --color-cat-web: var(--deep);
+  --color-cat-web-soft: var(--sage-soft);
+  --color-cat-ai: #4E7A5A;
+  --color-cat-ai-soft: #EBF3EE;
+  --color-cat-devops: var(--tan);
+  --color-cat-devops-soft: var(--tan-soft);
+  --color-cat-data: var(--tan-ink);
+  --color-cat-data-soft: #FDF3DC;
 
   /* Typography */
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "DM Serif Display", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   --text-xs: 0.75rem;     /* 12px */
@@ -52,9 +82,9 @@
   --text-base: 1rem;      /* 16px */
   --text-lg: 1.25rem;     /* 20px */
   --text-xl: 1.5rem;      /* 24px */
-  --text-2xl: 2rem;       /* 32px */
+  --text-2xl: 2.125rem;   /* 34px */
 
-  --leading-tight: 1.2;
+  --leading-tight: 1.18;
   --leading-normal: 1.5;
 
   /* Spacing scale (4px / 8px base) */
@@ -67,17 +97,17 @@
   --space-8: 2rem;        /* 32px */
   --space-12: 3rem;       /* 48px */
 
-  /* Radii & restrained elevation */
+  /* Radii & elevation */
   --radius-sm: 6px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
 
-  --shadow-card: 0 1px 3px rgba(20, 22, 31, 0.05), 0 8px 24px rgba(20, 22, 31, 0.04);
-  --shadow-popover: 0 4px 16px rgba(20, 22, 31, 0.12);
+  --shadow-card: 0 1px 2px rgba(12, 59, 46, 0.04), 0 6px 18px rgba(12, 59, 46, 0.04);
+  --shadow-popover: 0 6px 20px rgba(12, 59, 46, 0.14);
 
   /* Layout & accessibility */
   --container-max: 1120px;
   --touch-target-min: 44px;
-  --focus-ring: 2px solid var(--color-focus);
+  --focus-ring: 2px solid var(--deep);
   --focus-offset: 2px;
 }

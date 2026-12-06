@@ -10,11 +10,13 @@ html {
 
 body {
   margin: 0;
-  background-color: var(--color-canvas);
-  color: var(--color-text-primary);
+  background-color: var(--cream);
+  color: var(--ink);
   font-family: var(--font-sans);
   font-size: var(--text-base);
   line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 h1,

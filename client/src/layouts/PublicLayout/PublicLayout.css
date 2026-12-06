@@ -16,6 +16,16 @@
   padding: var(--space-6) 0 var(--space-12);
 }
 
+.ss-public-layout__main--auth {
+  position: relative;
+  min-height: calc(100vh - 72px);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
 .ss-public-layout__main:focus {
   outline: none;
 }

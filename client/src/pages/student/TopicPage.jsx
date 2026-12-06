@@ -1,26 +1,19 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Button } from '../../components/Button/Button.jsx';
+import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.jsx';
+import { LanguageFilterBar } from '../../components/LanguageFilterBar/LanguageFilterBar.jsx';
 import { StateMessage } from '../../components/StateMessage/StateMessage.jsx';
+import { TopicFilesSection } from '../../components/TopicFilesSection/TopicFilesSection.jsx';
+import { TopicLinksSection } from '../../components/TopicLinksSection/TopicLinksSection.jsx';
+import { TopicNotesSection } from '../../components/TopicNotesSection/TopicNotesSection.jsx';
+import { TopicVideoSection } from '../../components/TopicVideoSection/TopicVideoSection.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { enrollInCareer } from '../../services/enrollmentService.js';
 import { markTopicCompleted, unmarkTopicCompleted } from '../../services/progressService.js';
 import { getTopicLearning } from '../../services/topicService.js';
-import { formatByteSize, formatTopicDuration, formatVideoDuration } from '../../utils/adminDisplay.js';
+import { formatTopicDuration } from '../../utils/adminDisplay.js';
 import './TopicPage.css';
-
-const TYPE_LABELS = Object.freeze({
-  video: 'Video Lecture',
-  note: 'Study Note',
-  link: 'Reference Link',
-  pdf: 'PDF Material',
-  image: 'Diagram / Image',
-});
-
-const LANGUAGE_LABELS = Object.freeze({
-  en: 'English',
-  hi: 'Hindi',
-});
 
 function formatCompletedDate(isoValue) {
   if (!isoValue) {
@@ -46,7 +39,7 @@ function capitalizeLabel(value) {
 
 /**
  * Student canonical topic learning page displaying career context, synchronized progress controls,
- * previous/next roadmap navigation, and curated eligible resource inventory foundation.
+ * language-filtered sectioned learning resources, and previous/next roadmap navigation.
  */
 export function TopicPage() {
   const { topicId } = useParams();
@@ -60,10 +53,15 @@ export function TopicPage() {
   const [topicData, setTopicData] = useState(null);
   const [loadError, setLoadError] = useState(null);
 
+  const [selectedLanguage, setSelectedLanguage] = useState('all');
+  const [activeVideoId, setActiveVideoId] = useState(null);
+
   const [mutating, setMutating] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState(null);
   const [mutationError, setMutationError] = useState(null);
+  const [switchConflict, setSwitchConflict] = useState(null);
+  const [switchError, setSwitchError] = useState(null);
 
   const activeRouteKey = `${topicId}::${requestedCareerSlug}`;
   const activeRouteKeyRef = useRef(activeRouteKey);
@@ -103,16 +101,19 @@ export function TopicPage() {
           return null;
         }
         if (err?.status === 401) {
+          setActiveVideoId(null);
           refreshSession();
           return null;
         }
         if (err?.status === 404 || err?.status === 400) {
+          setActiveVideoId(null);
           setStatus('unavailable');
           setTopicData(null);
           setLoadError(err);
           return null;
         }
         if (!background) {
+          setActiveVideoId(null);
           setStatus('error');
           setTopicData(null);
           setLoadError(err);
@@ -122,6 +123,11 @@ export function TopicPage() {
     },
     [topicId, requestedCareerSlug, refreshSession],
   );
+
+  useEffect(() => {
+    setSelectedLanguage('all');
+    setActiveVideoId(null);
+  }, [topicId]);
 
   useEffect(() => {
     activeRouteKeyRef.current = activeRouteKey;
@@ -134,6 +140,67 @@ export function TopicPage() {
     fetchTopic({ signal: controller.signal }).catch(() => {});
     return () => controller.abort();
   }, [activeRouteKey, fetchTopic]);
+
+  const rawResources = topicData?.resources || [];
+
+  const languageCounts = useMemo(() => {
+    const counts = { all: rawResources.length, en: 0, hi: 0 };
+    for (const item of rawResources) {
+      if (item.language === 'en') {
+        counts.en += 1;
+      } else if (item.language === 'hi') {
+        counts.hi += 1;
+      }
+    }
+    return counts;
+  }, [rawResources]);
+
+  const filteredResources = useMemo(() => {
+    if (selectedLanguage === 'all') {
+      return rawResources;
+    }
+    return rawResources.filter((item) => item.language === selectedLanguage);
+  }, [rawResources, selectedLanguage]);
+
+  const groupedResources = useMemo(() => {
+    const videos = [];
+    const notes = [];
+    const files = [];
+    const links = [];
+
+    for (const item of filteredResources) {
+      if (item.type === 'video') {
+        videos.push(item);
+      } else if (item.type === 'note') {
+        notes.push(item);
+      } else if (item.type === 'pdf' || item.type === 'image') {
+        files.push(item);
+      } else if (item.type === 'link') {
+        links.push(item);
+      }
+    }
+
+    return { videos, notes, files, links };
+  }, [filteredResources]);
+
+  useEffect(() => {
+    if (!activeVideoId) {
+      return;
+    }
+    const stillVisible = groupedResources.videos.some((video) => video.id === activeVideoId);
+    if (!stillVisible) {
+      setActiveVideoId(null);
+    }
+  }, [activeVideoId, groupedResources.videos]);
+
+  const handleLanguageChange = useCallback((nextLanguage) => {
+    setSelectedLanguage(nextLanguage);
+  }, []);
+
+  const handleAuthExpired = useCallback(() => {
+    setActiveVideoId(null);
+    refreshSession();
+  }, [refreshSession]);
 
   const handleToggleCompletion = async () => {
     if (!topicData || mutating || !topicData.progress?.canMutateProgress) {
@@ -185,7 +252,7 @@ export function TopicPage() {
     }
   };
 
-  const handleEnrollInContext = async () => {
+  const handleEnrollInContext = async ({ replaceExisting = false } = {}) => {
     if (!topicData?.careerContext?.id || enrolling) {
       return;
     }
@@ -194,30 +261,49 @@ export function TopicPage() {
     setEnrolling(true);
     setFeedbackMessage(null);
     setMutationError(null);
+    setSwitchError(null);
 
     try {
-      await enrollInCareer(topicData.careerContext.id);
+      const res = await enrollInCareer(topicData.careerContext.id, { replaceExisting });
       if (activeRouteKeyRef.current !== expectedKey) {
         return;
       }
+      setSwitchConflict(null);
       await fetchTopic({ background: true });
       if (activeRouteKeyRef.current === expectedKey) {
-        setFeedbackMessage(`Enrolled in ${careerTitle}. Topic completion controls are now enabled.`);
+        setFeedbackMessage(
+          res?.switchedFromCareer?.title
+            ? `Switched active course from ${res.switchedFromCareer.title} to ${careerTitle}. Topic completion is now enabled.`
+            : `Enrolled in ${careerTitle}. Topic completion controls are now enabled.`,
+        );
       }
     } catch (err) {
       if (activeRouteKeyRef.current !== expectedKey) {
         return;
       }
       if (err?.status === 401) {
+        setSwitchConflict(null);
         refreshSession();
         return;
       }
+      if (err?.status === 409 && err?.code === 'ACTIVE_ENROLLMENT_CONFLICT') {
+        setSwitchConflict({
+          title: err?.details?.activeCareer?.title || 'your current active course',
+        });
+        return;
+      }
       if (err?.status === 404) {
+        setSwitchConflict(null);
         setStatus('unavailable');
         setTopicData(null);
         return;
       }
-      setMutationError(err?.message || 'Unable to enroll right now. Please try again.');
+      const message = err?.message || 'Unable to enroll right now. Please try again.';
+      if (replaceExisting) {
+        setSwitchError(message);
+      } else {
+        setMutationError(message);
+      }
     } finally {
       if (activeRouteKeyRef.current === expectedKey) {
         setEnrolling(false);
@@ -400,7 +486,7 @@ export function TopicPage() {
                     variant="primary"
                     loading={enrolling}
                     disabled={enrolling}
-                    onClick={handleEnrollInContext}
+                    onClick={() => handleEnrollInContext({ replaceExisting: false })}
                   >
                     Enroll in {careerContext.title}
                   </Button>
@@ -468,12 +554,21 @@ export function TopicPage() {
         <div className="ss-topic-resources__header">
           <div>
             <h2 id="resources-heading" className="ss-topic-resources__title">
-              Curated Learning Materials ({resources.length})
+              Curated Learning Materials ({filteredResources.length}
+              {selectedLanguage !== 'all' ? ` of ${resources.length}` : ''})
             </h2>
             <p className="ss-topic-resources__subtitle">
-              Verified free study materials curated for {topic.title}, ordered by learning sequence.
+              Verified free study materials for {topic.title}, organized by format and ordered for
+              learning clarity.
             </p>
           </div>
+          {resources.length > 0 ? (
+            <LanguageFilterBar
+              selectedLanguage={selectedLanguage}
+              counts={languageCounts}
+              onChange={handleLanguageChange}
+            />
+          ) : null}
         </div>
 
         {resources.length === 0 ? (
@@ -482,56 +577,45 @@ export function TopicPage() {
             title="No learning materials listed yet"
             message="Verified resources for this topic will appear here once published."
           />
+        ) : filteredResources.length === 0 ? (
+          <div className="ss-topic-resources__empty-filter">
+            <StateMessage
+              status="empty"
+              title="No materials match this language filter"
+              message={`No ${
+                selectedLanguage === 'hi' ? 'Hindi' : 'English'
+              } resources are currently curated for ${topic.title}.`}
+              actionLabel="Reset Language Filter"
+              onAction={() => setSelectedLanguage('all')}
+            />
+          </div>
         ) : (
-          <ul className="ss-topic-resources__list">
-            {resources.map((res) => (
-              <li key={res.id} className="ss-topic-resource-item">
-                <div className="ss-topic-resource-item__top">
-                  <span className="ss-topic-resource-item__type">
-                    {TYPE_LABELS[res.type] || res.type}
-                  </span>
-                  <span className="ss-topic-resource-item__lang">
-                    {LANGUAGE_LABELS[res.language] || res.language}
-                  </span>
-                </div>
+          <div className="ss-topic-resources__sections">
+            {groupedResources.videos.length > 0 ? (
+              <TopicVideoSection
+                videos={groupedResources.videos}
+                topicId={topic.id}
+                activeVideoId={activeVideoId}
+                onSelectVideo={setActiveVideoId}
+              />
+            ) : null}
 
-                <h3 className="ss-topic-resource-item__title">{res.title}</h3>
-                {res.description ? (
-                  <p className="ss-topic-resource-item__desc">{res.description}</p>
-                ) : null}
+            {groupedResources.notes.length > 0 ? (
+              <TopicNotesSection notes={groupedResources.notes} topicId={topic.id} />
+            ) : null}
 
-                {res.type === 'video' && res.video ? (
-                  <p className="ss-topic-resource-item__meta">
-                    Channel: <strong>{res.video.channelName || 'Verified Video'}</strong> · Duration:{' '}
-                    {formatVideoDuration(res.video.durationSeconds)}
-                  </p>
-                ) : null}
+            {groupedResources.files.length > 0 ? (
+              <TopicFilesSection
+                files={groupedResources.files}
+                topicId={topic.id}
+                onAuthExpired={handleAuthExpired}
+              />
+            ) : null}
 
-                {res.type === 'note' && res.note ? (
-                  <pre className="ss-topic-resource-item__note-preview">{res.note.content}</pre>
-                ) : null}
-
-                {res.type === 'link' && res.link ? (
-                  <p className="ss-topic-resource-item__meta">
-                    Source: <strong>{res.link.providerName || 'External Resource'}</strong> ·{' '}
-                    <a href={res.link.url} target="_blank" rel="noopener noreferrer">
-                      Open Reference Link
-                    </a>
-                  </p>
-                ) : null}
-
-                {(res.type === 'pdf' || res.type === 'image') && res.file ? (
-                  <p className="ss-topic-resource-item__meta">
-                    File: <strong>{res.file.originalName}</strong> ·{' '}
-                    {formatByteSize(res.file.sizeBytes)} ·{' '}
-                    <a href={res.file.fileUrl} target="_blank" rel="noopener noreferrer">
-                      {res.type === 'pdf' ? 'Download Authorized PDF' : 'Open Authorized Image'}
-                    </a>
-                  </p>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+            {groupedResources.links.length > 0 ? (
+              <TopicLinksSection links={groupedResources.links} />
+            ) : null}
+          </div>
         )}
       </section>
 
@@ -572,6 +656,24 @@ export function TopicPage() {
           )}
         </div>
       </nav>
+
+      <ConfirmDialog
+        open={Boolean(switchConflict)}
+        title={`Switch active course to ${careerContext.title}?`}
+        message={`You are currently enrolled in "${switchConflict?.title || 'another course'}". Only one active career course is allowed at a time. Switching deactivates "${switchConflict?.title || 'your previous course'}" and activates ${careerContext.title}; completed canonical topics stay saved.`}
+        confirmLabel={`Switch to ${careerContext.title}`}
+        cancelLabel="Keep current course"
+        confirmVariant="primary"
+        loading={enrolling}
+        error={switchError}
+        onConfirm={() => handleEnrollInContext({ replaceExisting: true })}
+        onCancel={() => {
+          if (!enrolling) {
+            setSwitchConflict(null);
+            setSwitchError(null);
+          }
+        }}
+      />
     </div>
   );
 }

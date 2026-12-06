@@ -141,3 +141,36 @@ export function isRevisionConflictError(err) {
     (err?.code === 'REVISION_CONFLICT' || err?.code === 'STALE_VERIFICATION_REVISION')
   );
 }
+
+export const INTERVIEW_BOUNDS = Object.freeze({
+  QUESTION_MIN: 5,
+  QUESTION_MAX: 1000,
+  OPTION_MIN: 1,
+  OPTION_MAX: 300,
+  OPTIONS_MIN: 2,
+  OPTIONS_MAX: 6,
+  ANSWER_MIN: 5,
+  ANSWER_MAX: 4000,
+  EXPLANATION_MAX: 2000,
+  SORT_ORDER_MIN: 0,
+  SORT_ORDER_MAX: 10000,
+});
+
+export const INTERVIEW_KIND_LABELS = Object.freeze({
+  mcq: 'MCQ',
+  qa: 'Study Q&A',
+});
+
+const INTERVIEW_ACTIVE_TAG_REGEX = /<\s*\/?\s*(?:script|iframe|object|embed|style|svg)\b/i;
+const INTERVIEW_DANGEROUS_URI_OR_EVENT_REGEX =
+  /(?:\bjavascript\s*:|\bvbscript\s*:|\bdata\s*:text\/html|\bon[a-z]+\s*=)/i;
+
+/**
+ * Check whether plain-text interview input avoids executable script/HTML payloads while preserving code snippets.
+ */
+export function hasUnsafeInterviewMarkup(value) {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  return INTERVIEW_ACTIVE_TAG_REGEX.test(value) || INTERVIEW_DANGEROUS_URI_OR_EVENT_REGEX.test(value);
+}

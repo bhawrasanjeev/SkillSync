@@ -50,19 +50,19 @@
 }
 
 .ss-category-careers__header--web {
-  --header-accent: #C4B5FD;
+  --header-accent: var(--color-gold);
 }
 
 .ss-category-careers__header--ai {
-  --header-accent: #7DD3FC;
+  --header-accent: #CFE5D2;
 }
 
 .ss-category-careers__header--devops {
-  --header-accent: #6EE7B7;
+  --header-accent: #F3D9BA;
 }
 
 .ss-category-careers__header--data {
-  --header-accent: #FDBA74;
+  --header-accent: var(--color-gold);
 }
 
 .ss-category-careers__eyebrow {

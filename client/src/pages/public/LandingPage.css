@@ -6,7 +6,7 @@
 
 /* Deep Graphite Hero Anchor */
 .ss-landing__hero {
-  background-color: var(--color-dark-surface);
+  background: linear-gradient(135deg, var(--color-dark-surface) 0%, #144d3c 100%);
   color: var(--color-text-on-dark);
   border: 1px solid var(--color-dark-border);
   border-radius: var(--radius-lg);
@@ -71,13 +71,14 @@
 }
 
 .ss-landing__cta-primary {
-  background-color: var(--color-accent);
-  color: #FFFFFF;
+  background-color: var(--color-gold);
+  color: var(--color-gold-ink);
+  font-weight: 600;
 }
 
 .ss-landing__cta-primary:hover {
-  background-color: var(--color-accent-hover);
-  color: #FFFFFF;
+  background-color: var(--color-gold-hover);
+  color: var(--color-gold-ink);
 }
 
 .ss-landing__cta-primary:focus-visible,
@@ -132,8 +133,8 @@
   font-weight: 600;
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
-  background-color: rgba(167, 139, 250, 0.16);
-  color: var(--color-accent-on-dark);
+  background-color: rgba(255, 186, 0, 0.16);
+  color: var(--color-gold);
 }
 
 .ss-landing__preview-graph {
@@ -159,12 +160,12 @@
 }
 
 .ss-landing__node--done {
-  border-color: rgba(16, 185, 129, 0.45);
+  border-color: rgba(109, 151, 115, 0.65);
 }
 
 .ss-landing__node--active {
-  border-color: var(--color-accent-on-dark);
-  box-shadow: 0 0 0 1px rgba(196, 181, 253, 0.25);
+  border-color: var(--color-gold);
+  box-shadow: 0 0 0 1px rgba(255, 186, 0, 0.25);
 }
 
 .ss-landing__node-row {
@@ -183,18 +184,18 @@
 }
 
 .ss-landing__node-tag--done {
-  background-color: rgba(16, 185, 129, 0.18);
-  color: #6EE7B7;
+  background-color: rgba(109, 151, 115, 0.28);
+  color: #CFE5D2;
 }
 
 .ss-landing__node-tag--active {
-  background-color: rgba(167, 139, 250, 0.22);
-  color: var(--color-accent-on-dark);
+  background-color: rgba(255, 186, 0, 0.22);
+  color: var(--color-gold);
 }
 
 .ss-landing__node-tag--pending {
-  background-color: rgba(251, 191, 36, 0.16);
-  color: #FCD34D;
+  background-color: rgba(187, 138, 82, 0.22);
+  color: #F3D9BA;
 }
 
 .ss-landing__connector-split,

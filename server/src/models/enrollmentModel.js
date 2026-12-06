@@ -45,6 +45,14 @@ export async function ensureEnrollmentsCollection(db) {
     { userId: 1, active: 1, updatedAt: -1 },
     { name: 'idx_enrollments_user_active' },
   );
+  await col.createIndex(
+    { userId: 1 },
+    {
+      unique: true,
+      name: 'uniq_enrollments_user_single_active',
+      partialFilterExpression: { active: true },
+    },
+  );
 }
 
 /**
@@ -91,6 +99,17 @@ export function createEnrollmentRepository(db) {
         );
       } catch (error) {
         if (error?.code === 11000) {
+          const otherActive = await enrollments.findOne({
+            userId,
+            active: true,
+            careerId: { $ne: careerId },
+          });
+          if (otherActive) {
+            throw Object.assign(new Error('Active enrollment already exists'), {
+              code: 'ACTIVE_ENROLLMENT_CONFLICT',
+              activeEnrollment: otherActive,
+            });
+          }
           return enrollments.findOneAndUpdate(
             { userId, careerId },
             pipeline,
@@ -99,6 +118,22 @@ export function createEnrollmentRepository(db) {
         }
         throw error;
       }
+    },
+
+    /**
+     * Soft-deactivate any other active career enrollment for the student before switching courses.
+     */
+    async deactivateOtherActiveEnrollments({ userId, exceptCareerId, now = new Date() }) {
+      return enrollments.updateMany(
+        { userId, active: true, careerId: { $ne: exceptCareerId } },
+        {
+          $set: {
+            active: false,
+            unenrolledAt: now,
+            updatedAt: now,
+          },
+        },
+      );
     },
 
     /**

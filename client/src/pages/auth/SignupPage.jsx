@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button/Button.jsx';
+import { AuthBackground } from '../../components/AuthBackground/AuthBackground.jsx';
 import { FormField } from '../../components/FormField/FormField.jsx';
 import { StateMessage } from '../../components/StateMessage/StateMessage.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
@@ -142,10 +143,14 @@ export function SignupPage() {
 
   return (
     <section className="ss-signup" aria-labelledby="signup-title">
+      <AuthBackground />
+
       <div className="ss-signup__card">
         <header className="ss-signup__header">
-          <h1 id="signup-title">Create your student account</h1>
-          <p className="text-secondary">
+          <h1 id="signup-title" className="ss-signup__title">
+            Create your student account
+          </h1>
+          <p className="ss-signup__subtitle">
             Register as a student to enroll in IT roadmaps and track your learning progress.
           </p>
         </header>
@@ -221,6 +226,7 @@ export function SignupPage() {
               type="submit"
               variant="primary"
               loading={submitting}
+              loadingText="Creating account..."
               className="ss-signup__submit"
             >
               Create Student Account
@@ -229,7 +235,7 @@ export function SignupPage() {
         </form>
 
         <footer className="ss-signup__footer">
-          <p className="text-helper">
+          <p className="ss-signup__footer-text">
             Already have an account?{' '}
             <Link to="/login" className="ss-signup__link">
               Sign in

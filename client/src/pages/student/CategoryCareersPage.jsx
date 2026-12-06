@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { StateMessage } from '../../components/StateMessage/StateMessage.jsx';
 import { useAsyncResource } from '../../hooks/useAsyncResource.js';
+import { useAuth } from '../../hooks/useAuth.js';
 import { getCategoryCareers } from '../../services/discoveryService.js';
 import {
   formatCountLabel,
@@ -15,11 +17,18 @@ import './CategoryCareersPage.css';
 export function CategoryCareersPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
+  const { refreshSession } = useAuth();
 
   const { status, data, error, retry } = useAsyncResource(
     (signal) => getCategoryCareers(slug, { signal }),
     [slug],
   );
+
+  useEffect(() => {
+    if (status === 'error' && error?.status === 401) {
+      refreshSession();
+    }
+  }, [status, error, refreshSession]);
 
   const category = data?.category || null;
   const careers = data?.careers || [];

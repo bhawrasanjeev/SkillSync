@@ -21,9 +21,10 @@
 }
 
 .ss-roadmap-graph__edge {
-  color: #94A3B8;
+  color: #B4BDB3;
   stroke: currentColor;
   stroke-width: 2;
+  stroke-dasharray: 5 4;
   transition: color 140ms ease, stroke-width 140ms ease;
 }
 
@@ -31,6 +32,7 @@
   color: var(--color-accent);
   stroke: currentColor;
   stroke-width: 2.5;
+  stroke-dasharray: none;
 }
 
 .ss-roadmap-node {
@@ -62,8 +64,8 @@
 }
 
 .ss-roadmap-node--completed {
-  background-color: #ECFDF5;
-  border-color: var(--color-success);
+  background-color: var(--color-sage-soft);
+  border-color: var(--color-sage-strong);
 }
 
 .ss-roadmap-node--completed:hover {
@@ -71,8 +73,9 @@
 }
 
 .ss-roadmap-node--continue {
-  border-color: var(--color-highlight);
+  border-color: var(--color-gold);
   background-color: #FFFBEB;
+  box-shadow: 0 0 0 3px rgba(255, 186, 0, 0.25);
 }
 
 .ss-roadmap-node--selected {
