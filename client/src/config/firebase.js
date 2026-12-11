@@ -1,5 +1,13 @@
 import { getApps, initializeApp } from 'firebase/app';
-import { GoogleAuthProvider, getAuth, signInWithPopup } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  browserPopupRedirectResolver,
+  getAuth,
+  inMemoryPersistence,
+  initializeAuth,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 
 function readTrimmedEnv(name) {
   const val = import.meta.env?.[name];
@@ -42,8 +50,19 @@ function mapFirebaseAuthError(error) {
   return error?.message || 'Unable to authenticate with Google right now.';
 }
 
+function getMemoryAuth(app) {
+  try {
+    return initializeAuth(app, {
+      persistence: inMemoryPersistence,
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+
 /**
- * Trigger Firebase Google Sign-In popup and return a short-lived signed Firebase ID token.
+ * Trigger Firebase Google Sign-In popup using memory-only persistence and clear Firebase state immediately after token extraction.
  */
 export async function signInWithGooglePopup() {
   if (!isFirebaseGoogleConfigured()) {
@@ -52,17 +71,22 @@ export async function signInWithGooglePopup() {
     );
   }
 
+  let auth = null;
   try {
     const existingApps = getApps();
     const app = existingApps.length > 0 ? existingApps[0] : initializeApp(getFirebaseConfig());
-    const auth = getAuth(app);
+    auth = getMemoryAuth(app);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
 
-    const credential = await signInWithPopup(auth, provider);
+    const credential = await signInWithPopup(auth, provider, browserPopupRedirectResolver);
     const idToken = await credential.user.getIdToken();
     return { idToken };
   } catch (err) {
     throw new Error(mapFirebaseAuthError(err));
+  } finally {
+    if (auth) {
+      await signOut(auth).catch(() => {});
+    }
   }
 }

@@ -14,6 +14,13 @@ build/
 *.key
 *serviceAccount*.json
 *firebase-adminsdk*.json
+# Sensitive database exports / dumps
+dump/
+*.archive
+*.archive.gz
+*.bson
+atlas-export*
+db-export*
 SkillSync-documentation/*
 # Logs and runtime
 *.log

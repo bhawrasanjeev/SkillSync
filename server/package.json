@@ -13,6 +13,7 @@
     "seed:curriculum": "node src/seeds/curriculum.seed.js",
     "seed:roadmaps": "node src/seeds/roadmap.seed.js",
     "seed:demo": "node src/seeds/demo.seed.js",
+    "db:transfer-content": "node src/seeds/transferContentToAtlas.js",
     "roadmap:review": "node src/seeds/roadmapOperator.cli.js review",
     "roadmap:publish": "node src/seeds/roadmapOperator.cli.js publish",
     "roadmap:unpublish": "node src/seeds/roadmapOperator.cli.js unpublish",
@@ -28,7 +29,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^7.5.0",
     "helmet": "^8.3.0",
-    "mongodb": "^6.22.0",
+    "mongodb": "^7.10.0",
     "multer": "^2.5.0"
   },
   "devDependencies": {

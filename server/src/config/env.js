@@ -1,6 +1,47 @@
 const ALLOWED_NODE_ENVS = new Set(['development', 'test', 'production']);
 const COOKIE_NAME_PATTERN = /^[A-Za-z0-9_-]{3,64}$/;
 const CLOUDINARY_ENV_PATTERN = /^[a-z0-9][a-z0-9_-]{1,31}$/;
+const NAMED_TRUST_PROXIES = new Set(['loopback', 'linklocal', 'uniquelocal']);
+const TRUST_PROXY_ADDRESS_PATTERN = /^[0-9a-fA-F:.]+(?:\/\d{1,3})?$/;
+
+function parseTrustProxy(rawValue, errors) {
+  if (rawValue === undefined || rawValue === null) {
+    return false;
+  }
+  const trimmed = String(rawValue).trim();
+  if (!trimmed || trimmed === '0' || trimmed.toLowerCase() === 'false') {
+    return false;
+  }
+  if (trimmed.toLowerCase() === 'true') {
+    errors.push('TRUST_PROXY cannot be true; use 0, 1, or explicit trusted proxy addresses.');
+    return false;
+  }
+  if (/^\d+$/.test(trimmed)) {
+    const hops = Number.parseInt(trimmed, 10);
+    if (hops !== 0 && hops !== 1) {
+      errors.push('TRUST_PROXY hop count must be 0 or 1 to avoid X-Forwarded-For spoofing.');
+      return false;
+    }
+    return hops === 0 ? false : 1;
+  }
+
+  const entries = trimmed
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (entries.length === 0) {
+    return false;
+  }
+  const allValid = entries.every(
+    (entry) =>
+      NAMED_TRUST_PROXIES.has(entry.toLowerCase()) || TRUST_PROXY_ADDRESS_PATTERN.test(entry),
+  );
+  if (!allValid) {
+    errors.push('TRUST_PROXY must be 0, 1, or comma-separated valid IPs/CIDRs/named subnets.');
+    return false;
+  }
+  return entries.length === 1 ? entries[0] : entries;
+}
 
 /**
  * Validate and normalize server environment variables without exposing secret values.
@@ -91,6 +132,8 @@ export function loadConfig(envSource = process.env) {
       ? envSource.FIREBASE_PROJECT_ID.trim()
       : '';
 
+  const trustProxy = parseTrustProxy(envSource.TRUST_PROXY, errors);
+
   if (errors.length > 0) {
     throw new Error(`Invalid server configuration: ${errors.join(' ')}`);
   }
@@ -110,5 +153,6 @@ export function loadConfig(envSource = process.env) {
     cloudinaryEnv: rawCloudinaryEnv,
     cloudinaryTimeoutMs,
     firebaseProjectId,
+    trustProxy,
   });
 }

@@ -10,6 +10,16 @@ const isMainModule =
 
 if (isMainModule) {
   (async () => {
+    const confirmShared =
+      process.argv.includes('--confirm-shared-namespace') ||
+      process.env.CONFIRM_SHARED_NAMESPACE_CLEANUP === 'YES';
+
+    if (!confirmShared) {
+      throw new Error(
+        'Cloudinary orphan cleanup is disabled by default while local MongoDB and Atlas share CLOUDINARY_ENV=development. Pass --confirm-shared-namespace (after confirming one DB is decommissioned or backed up) to avoid deleting PDFs referenced only by the other DB.',
+      );
+    }
+
     const config = loadConfig(process.env);
     const cloudinaryService = createCloudinaryService({
       cloudName: config.cloudinaryCloudName,

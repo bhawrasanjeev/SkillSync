@@ -70,4 +70,39 @@ describe('loadConfig', () => {
       /NODE_ENV.*PORT must be an integer.*CLIENT_ORIGIN.*DB_CONNECT_TIMEOUT_MS.*SESSION_COOKIE_NAME/s,
     );
   });
+
+  it('validates TRUST_PROXY safely and rejects blind multi-hop values', () => {
+    const offCfg = loadConfig({ MONGODB_URI: 'mongodb://127.0.0.1:27017/skillsync_test' });
+    assert.equal(offCfg.trustProxy, false);
+
+    const singleHopCfg = loadConfig({
+      MONGODB_URI: 'mongodb://127.0.0.1:27017/skillsync_test',
+      TRUST_PROXY: '1',
+    });
+    assert.equal(singleHopCfg.trustProxy, 1);
+
+    const subnetCfg = loadConfig({
+      MONGODB_URI: 'mongodb://127.0.0.1:27017/skillsync_test',
+      TRUST_PROXY: 'loopback',
+    });
+    assert.equal(subnetCfg.trustProxy, 'loopback');
+
+    assert.throws(
+      () =>
+        loadConfig({
+          MONGODB_URI: 'mongodb://127.0.0.1:27017/skillsync_test',
+          TRUST_PROXY: 'true',
+        }),
+      /TRUST_PROXY cannot be true/,
+    );
+
+    assert.throws(
+      () =>
+        loadConfig({
+          MONGODB_URI: 'mongodb://127.0.0.1:27017/skillsync_test',
+          TRUST_PROXY: '2',
+        }),
+      /TRUST_PROXY hop count must be 0 or 1/,
+    );
+  });
 });
