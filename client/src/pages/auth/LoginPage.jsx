@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button/Button.jsx';
 import { AuthBackground } from '../../components/AuthBackground/AuthBackground.jsx';
 import { FormField } from '../../components/FormField/FormField.jsx';
+import { GoogleAuthButton } from '../../components/GoogleAuthButton/GoogleAuthButton.jsx';
 import { StateMessage } from '../../components/StateMessage/StateMessage.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { ApiError } from '../../services/apiClient.js';
@@ -58,6 +59,9 @@ export function LoginPage() {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  const isBusy = submitting || googleBusy;
 
   const { setAuthenticatedUser } = useAuth();
   const location = useLocation();
@@ -76,7 +80,7 @@ export function LoginPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (submitting) {
+    if (isBusy) {
       return;
     }
 
@@ -130,7 +134,7 @@ export function LoginPage() {
             autoComplete="email"
             placeholder="you@example.com"
             error={errors.email}
-            disabled={submitting}
+            disabled={isBusy}
             required
           />
 
@@ -143,7 +147,7 @@ export function LoginPage() {
             onChange={handleChange('password')}
             autoComplete="current-password"
             error={errors.password}
-            disabled={submitting}
+            disabled={isBusy}
             required
             allowPasswordToggle
           />
@@ -161,6 +165,7 @@ export function LoginPage() {
               type="submit"
               variant="primary"
               loading={submitting}
+              disabled={googleBusy}
               loadingText="Signing in..."
               className="ss-auth__submit"
             >
@@ -168,6 +173,17 @@ export function LoginPage() {
             </Button>
           </div>
         </form>
+
+        <GoogleAuthButton
+          disabled={submitting}
+          onBusyChange={setGoogleBusy}
+          onError={(msg) => setSubmitError(msg)}
+          onSuccess={(signedInUser) => {
+            setAuthenticatedUser(signedInUser);
+            const target = resolvePostAuthRedirect(signedInUser, location.state?.from);
+            navigate(target, { replace: true });
+          }}
+        />
 
         <footer className="ss-auth__footer">
           <p className="ss-auth__footer-text">

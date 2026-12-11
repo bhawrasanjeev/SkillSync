@@ -19,9 +19,12 @@ export function createAuthRouter({
   const router = Router();
   const controller = createAuthController({ authService, config });
 
+  const googleRateLimiters = authRateLimiters.length > 0 ? [authRateLimiters[0]] : [];
+
   router.use(noStoreAuthResponses);
   router.post('/signup', ...authRateLimiters, controller.signup);
   router.post('/login', ...authRateLimiters, controller.login);
+  router.post('/google', ...googleRateLimiters, controller.google);
   router.post('/logout', controller.logout);
   router.get('/me', authenticateSession, controller.me);
 

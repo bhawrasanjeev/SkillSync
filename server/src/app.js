@@ -24,6 +24,7 @@ import { createInterviewRouter } from './routes/interviewRoutes.js';
 import { createAdminRouter } from './routes/adminRoutes.js';
 import { createResourceRouter } from './routes/resourceRoutes.js';
 import { createAuthService } from './services/authService.js';
+import { createFirebaseAuthService } from './services/firebaseAuthService.js';
 
 /**
  * Build and configure the Express application without binding a network port.
@@ -42,6 +43,7 @@ export function createApp({
   adminResourceService = null,
   adminInterviewService = null,
   resourceDeliveryService = null,
+  firebaseAuthService = null,
   youtubePreviewRateOptions = undefined,
   uploadRateOptions = undefined,
   concurrentUploadOptions = undefined,
@@ -88,8 +90,16 @@ export function createApp({
       getNow,
       adminInactivityMs,
     });
+    const resolvedFirebaseAuthService =
+      firebaseAuthService ||
+      createFirebaseAuthService({
+        projectId: config?.firebaseProjectId || '',
+        getNow,
+      });
+
     const authService = createAuthService({
       userRepo,
+      firebaseAuthService: resolvedFirebaseAuthService,
       getNow,
       adminInactivityMs,
       maxSessions,

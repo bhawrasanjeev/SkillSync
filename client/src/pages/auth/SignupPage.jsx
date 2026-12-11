@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button/Button.jsx';
 import { AuthBackground } from '../../components/AuthBackground/AuthBackground.jsx';
 import { FormField } from '../../components/FormField/FormField.jsx';
+import { GoogleAuthButton } from '../../components/GoogleAuthButton/GoogleAuthButton.jsx';
 import { StateMessage } from '../../components/StateMessage/StateMessage.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { ApiError } from '../../services/apiClient.js';
@@ -11,7 +12,7 @@ import { resolvePostAuthRedirect } from '../../utils/safeRedirect.js';
 import './SignupPage.css';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const MIN_PASSWORD_LENGTH = 15;
+const MIN_PASSWORD_LENGTH = 6;
 const MAX_PASSWORD_LENGTH = 128;
 
 function validateSignup(values) {
@@ -80,6 +81,9 @@ export function SignupPage() {
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  const isBusy = submitting || googleBusy;
 
   const { setAuthenticatedUser } = useAuth();
   const location = useLocation();
@@ -98,7 +102,7 @@ export function SignupPage() {
 
   const handleSubmit = async (event) => {
     event.preventDefault();
-    if (submitting) {
+    if (isBusy) {
       return;
     }
 
@@ -166,7 +170,7 @@ export function SignupPage() {
             autoComplete="name"
             placeholder="Your full name"
             error={errors.fullName}
-            disabled={submitting}
+            disabled={isBusy}
             required
           />
 
@@ -180,7 +184,7 @@ export function SignupPage() {
             autoComplete="email"
             placeholder="you@example.com"
             error={errors.email}
-            disabled={submitting}
+            disabled={isBusy}
             required
           />
 
@@ -192,9 +196,9 @@ export function SignupPage() {
             value={values.password}
             onChange={handleChange('password')}
             autoComplete="new-password"
-            helperText="Use 15 to 128 characters."
+            helperText="Use 6 to 128 characters."
             error={errors.password}
-            disabled={submitting}
+            disabled={isBusy}
             required
             allowPasswordToggle
           />
@@ -208,7 +212,7 @@ export function SignupPage() {
             onChange={handleChange('confirmPassword')}
             autoComplete="new-password"
             error={errors.confirmPassword}
-            disabled={submitting}
+            disabled={isBusy}
             required
             allowPasswordToggle
           />
@@ -226,6 +230,7 @@ export function SignupPage() {
               type="submit"
               variant="primary"
               loading={submitting}
+              disabled={googleBusy}
               loadingText="Creating account..."
               className="ss-signup__submit"
             >
@@ -233,6 +238,17 @@ export function SignupPage() {
             </Button>
           </div>
         </form>
+
+        <GoogleAuthButton
+          disabled={submitting}
+          onBusyChange={setGoogleBusy}
+          onError={(msg) => setSubmitError(msg)}
+          onSuccess={(createdUser) => {
+            setAuthenticatedUser(createdUser);
+            const target = resolvePostAuthRedirect(createdUser, location.state?.from);
+            navigate(target, { replace: true });
+          }}
+        />
 
         <footer className="ss-signup__footer">
           <p className="ss-signup__footer-text">

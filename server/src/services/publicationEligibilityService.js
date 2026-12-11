@@ -309,6 +309,58 @@ export function evaluateCareerEligibility({
   };
 }
 
+const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
+
+/**
+ * Resolve one eligible, embeddable YouTube video preview per topicId for student roadmaps and dashboard cards.
+ */
+export async function resolveEligibleTopicVideoPreviews({
+  resourceRepo,
+  topicIds,
+  now = new Date(),
+}) {
+  const previewByTopicId = new Map();
+  if (!resourceRepo || typeof resourceRepo.listPublishedVideosByTopicIds !== 'function') {
+    return previewByTopicId;
+  }
+
+  const uniqueIds = [
+    ...new Set((topicIds || []).filter((id) => typeof id === 'string' && id.length > 0)),
+  ];
+  if (uniqueIds.length === 0) {
+    return previewByTopicId;
+  }
+
+  const videoDocs = await resourceRepo.listPublishedVideosByTopicIds(uniqueIds);
+  for (const doc of videoDocs) {
+    if (previewByTopicId.has(doc.topicId)) {
+      continue;
+    }
+    if (!isResourceEligibleForPublication(doc, now)) {
+      continue;
+    }
+    const videoId = typeof doc?.video?.videoId === 'string' ? doc.video.videoId.trim() : '';
+    const thumb = doc?.video?.thumbnailUrl;
+    if (
+      doc?.video?.embeddable !== true ||
+      !YOUTUBE_VIDEO_ID_PATTERN.test(videoId) ||
+      typeof thumb !== 'string' ||
+      !thumb.startsWith('https://')
+    ) {
+      continue;
+    }
+    previewByTopicId.set(doc.topicId, {
+      videoId,
+      title: doc.title,
+      channelName: doc.video.channelName ?? null,
+      thumbnailUrl: thumb,
+      durationSeconds: typeof doc.video.durationSeconds === 'number' ? doc.video.durationSeconds : null,
+    });
+  }
+
+  return previewByTopicId;
+}
+
 /**
  * Evaluate publication eligibility and derived topic durations for a batch of careers.
  */

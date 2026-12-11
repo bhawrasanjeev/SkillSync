@@ -1,6 +1,9 @@
 import { ObjectId } from 'mongodb';
 import { AppError } from '../middleware/errorHandler.js';
-import { evaluateCareersCatalog } from './publicationEligibilityService.js';
+import {
+  evaluateCareersCatalog,
+  resolveEligibleTopicVideoPreviews,
+} from './publicationEligibilityService.js';
 import { calculateRoadmapProgress } from './progressService.js';
 
 const OBJECT_ID_HEX_PATTERN = /^[0-9a-fA-F]{24}$/;
@@ -38,6 +41,7 @@ export function createEnrollmentService({
   enrollmentRepo,
   discoveryRepo,
   topicProgressRepo = null,
+  resourceRepo = null,
   getNow = () => new Date(),
 }) {
   async function readCompletedTopicIds(userObjectId) {
@@ -85,15 +89,52 @@ export function createEnrollmentService({
       const categoriesById = new Map(categories.map((cat) => [String(cat._id), cat]));
       const completedSet = new Set(completedTopicIds);
 
+      const now = getNow();
       const evaluations = await evaluateCareersCatalog({
         careers: careerDocs,
         categoriesById,
         discoveryRepo,
-        now: getNow(),
+        now,
       });
       const evaluationByCareerId = new Map(
         evaluations.map((item) => [String(item.career._id), item]),
       );
+
+      const computedByCareerId = new Map();
+      const previewTopicIds = [];
+      for (const evaluation of evaluations) {
+        if (!evaluation?.eligible) {
+          continue;
+        }
+        const computed = calculateRoadmapProgress({
+          nodes: evaluation.roadmap.nodes,
+          completedTopicIds: completedSet,
+          topicsById: evaluation.topicsById,
+          careerSlug: evaluation.career.slug,
+        });
+        const sortedNodes = [...(evaluation.roadmap.nodes || [])].sort(
+          (a, b) => a.displayOrder - b.displayOrder,
+        );
+        const fallbackTopicId = sortedNodes[sortedNodes.length - 1]?.topicId || null;
+        const videoTopicId =
+          computed.continueLearning?.type === 'topic' && computed.continueLearning.topicId
+            ? computed.continueLearning.topicId
+            : fallbackTopicId;
+
+        if (videoTopicId) {
+          previewTopicIds.push(videoTopicId);
+        }
+        computedByCareerId.set(String(evaluation.career._id), {
+          ...computed,
+          videoTopicId,
+        });
+      }
+
+      const videoPreviewByTopicId = await resolveEligibleTopicVideoPreviews({
+        resourceRepo,
+        topicIds: previewTopicIds,
+        now,
+      });
 
       const items = enrollments.map((enrollment) => {
         const careerKey = String(enrollment.careerId);
@@ -102,13 +143,7 @@ export function createEnrollmentService({
         const evaluation = evaluationByCareerId.get(careerKey);
 
         if (evaluation?.eligible) {
-          const { progress, continueLearning } = calculateRoadmapProgress({
-            nodes: evaluation.roadmap.nodes,
-            completedTopicIds: completedSet,
-            topicsById: evaluation.topicsById,
-            careerSlug: evaluation.career.slug,
-          });
-
+          const computed = computedByCareerId.get(careerKey);
           return {
             id: String(enrollment._id),
             careerId: careerKey,
@@ -123,8 +158,11 @@ export function createEnrollmentService({
             requiredTopicCount: evaluation.requiredTopicCount,
             estimatedMinutes: evaluation.totalMinutes,
             estimatedHours: evaluation.estimatedHours,
-            progress,
-            continueLearning,
+            progress: computed.progress,
+            continueLearning: computed.continueLearning,
+            upNextVideo: computed.videoTopicId
+              ? videoPreviewByTopicId.get(computed.videoTopicId) || null
+              : null,
           };
         }
 
@@ -142,6 +180,7 @@ export function createEnrollmentService({
           estimatedHours: null,
           progress: null,
           continueLearning: null,
+          upNextVideo: null,
         };
       });
 

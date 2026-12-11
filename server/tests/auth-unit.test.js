@@ -39,16 +39,23 @@ describe('Password policy, Argon2id configuration, and validators', () => {
     assert.equal(await verifyDummyPassword('wrong-password-check'), false);
   });
 
-  it('enforces minimum 15-char passwords and rejects unexpected fields / role injection', () => {
+  it('enforces minimum 6-char passwords and rejects unexpected fields / role injection', () => {
     assert.throws(
       () =>
         validateSignupBody({
           name: 'Student Name',
           email: 'student@example.com',
-          password: 'short-password',
+          password: '12345',
         }),
       /Validation failed/,
     );
+
+    const exactMin = validateSignupBody({
+      name: 'Student Name',
+      email: 'student@example.com',
+      password: '123456',
+    });
+    assert.equal(exactMin.password, '123456');
 
     assert.throws(
       () =>

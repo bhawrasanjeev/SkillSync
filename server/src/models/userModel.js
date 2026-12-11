@@ -14,7 +14,8 @@ export const USERS_JSON_SCHEMA = {
     _id: { bsonType: 'objectId' },
     name: { bsonType: 'string', minLength: 2, maxLength: 100 },
     normalizedEmail: { bsonType: 'string', minLength: 3, maxLength: 254 },
-    passwordHash: { bsonType: 'string', minLength: 20 },
+    passwordHash: { bsonType: ['string', 'null'], minLength: 20 },
+    googleSub: { bsonType: ['string', 'null'], minLength: 1, maxLength: 128 },
     role: { enum: ['student', 'admin'] },
     sessions: {
       bsonType: 'array',
@@ -123,6 +124,41 @@ export function createUserRepository(db) {
         }
         throw error;
       }
+    },
+
+    async createGoogleStudent({ name, normalizedEmail, googleSub, sessionEntry, now = new Date() }) {
+      const doc = {
+        name,
+        normalizedEmail,
+        passwordHash: null,
+        googleSub,
+        role: 'student',
+        sessions: sessionEntry ? [sessionEntry] : [],
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      try {
+        const result = await users.insertOne(doc);
+        return { ...doc, _id: result.insertedId };
+      } catch (error) {
+        if (error?.code === 11000) {
+          throw new AppError(409, 'EMAIL_EXISTS', 'An account with this email already exists');
+        }
+        throw error;
+      }
+    },
+
+    async linkGoogleSub({ userId, googleSub, now = new Date() }) {
+      await users.updateOne(
+        { _id: userId },
+        {
+          $set: {
+            googleSub,
+            updatedAt: now,
+          },
+        },
+      );
     },
 
     async findByEmail(normalizedEmail) {

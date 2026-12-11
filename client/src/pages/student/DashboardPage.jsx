@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../../components/Button/Button.jsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.jsx';
@@ -13,7 +13,16 @@ import {
   formatCountLabel,
   formatEstimatedEffort,
 } from '../../utils/discoveryDisplay.js';
-import { isValidNodeIdentifier } from '../../utils/roadmapLayout.js';
+import {
+  formatVideoDurationBadge,
+  isValidNodeIdentifier,
+} from '../../utils/roadmapLayout.js';
+import {
+  buildYouTubeWatchUrl,
+  isValidYouTubeVideoId,
+  loadYouTubeIFrameApi,
+  mapYouTubePlayerError,
+} from '../../utils/topicResourceUtils.js';
 import './DashboardPage.css';
 
 function buildContinueTargetPath(slug, continueLearning) {
@@ -84,6 +93,194 @@ function ProgressSummary({ title, progress, continueLearning }) {
           {continueText}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+function UpNextYouTubeCard({ video }) {
+  const [playing, setPlaying] = useState(false);
+  const [playerStatus, setPlayerStatus] = useState('loading');
+  const [errorMessage, setErrorMessage] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const hostRef = useRef(null);
+  const playerRef = useRef(null);
+
+  const videoId = video?.videoId;
+  const validId = isValidYouTubeVideoId(videoId);
+  const watchUrl = validId ? buildYouTubeWatchUrl(videoId) : null;
+  const durationBadge = formatVideoDurationBadge(video?.durationSeconds);
+
+  useEffect(() => {
+    setPlaying(false);
+    setPlayerStatus('loading');
+    setErrorMessage(null);
+  }, [videoId]);
+
+  useEffect(() => {
+    if (!playing) {
+      return undefined;
+    }
+
+    let cancelled = false;
+    const hostEl = hostRef.current;
+
+    if (!validId || !hostEl) {
+      setPlayerStatus('error');
+      setErrorMessage('Invalid YouTube video identifier for embedded playback.');
+      return undefined;
+    }
+
+    setPlayerStatus('loading');
+    setErrorMessage(null);
+    hostEl.innerHTML = '';
+    const mountTarget = document.createElement('div');
+    hostEl.appendChild(mountTarget);
+
+    loadYouTubeIFrameApi()
+      .then((YT) => {
+        if (cancelled || !hostRef.current) {
+          return;
+        }
+        const instance = new YT.Player(mountTarget, {
+          host: 'https://www.youtube-nocookie.com',
+          videoId: videoId.trim(),
+          width: '100%',
+          height: '100%',
+          playerVars: {
+            autoplay: 0,
+            rel: 0,
+            modestbranding: 1,
+            origin: window.location.origin,
+          },
+          events: {
+            onReady: (event) => {
+              if (cancelled) return;
+              const iframe =
+                typeof event?.target?.getIframe === 'function'
+                  ? event.target.getIframe()
+                  : hostEl.querySelector('iframe');
+              if (iframe) {
+                iframe.setAttribute('title', video?.title || 'YouTube video player');
+                iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+                iframe.setAttribute('allowfullscreen', '');
+              }
+              setPlayerStatus('ready');
+            },
+            onError: (event) => {
+              if (cancelled) return;
+              setPlayerStatus('error');
+              setErrorMessage(mapYouTubePlayerError(event?.data));
+            },
+          },
+        });
+        playerRef.current = instance;
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setPlayerStatus('error');
+        setErrorMessage(
+          err?.message || 'Unable to load the YouTube player. Retry or watch on YouTube.',
+        );
+      });
+
+    return () => {
+      cancelled = true;
+      if (playerRef.current && typeof playerRef.current.destroy === 'function') {
+        try {
+          playerRef.current.destroy();
+        } catch {
+          // Ignore teardown errors cleanly
+        }
+      }
+      playerRef.current = null;
+      if (hostEl) {
+        hostEl.innerHTML = '';
+      }
+    };
+  }, [playing, validId, videoId, video?.title, retryCount]);
+
+  if (!video || !validId) {
+    return null;
+  }
+
+  return (
+    <div className="ss-dashboard__video-box">
+      {!playing ? (
+        <button
+          type="button"
+          className="ss-dashboard__video-trigger"
+          aria-label={`Play YouTube video: ${video.title}`}
+          onClick={() => setPlaying(true)}
+        >
+          <img
+            src={video.thumbnailUrl}
+            alt={`${video.title} video thumbnail`}
+            className="ss-dashboard__video-thumb"
+            loading="lazy"
+          />
+          <span className="ss-dashboard__video-play" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+              <path d="M5 3.4L13 8L5 12.6V3.4Z" />
+            </svg>
+          </span>
+          {durationBadge ? (
+            <span className="ss-dashboard__video-duration">{durationBadge}</span>
+          ) : null}
+        </button>
+      ) : (
+        <div className="ss-dashboard__video-active">
+          <div className="ss-dashboard__video-toolbar">
+            <span className="ss-dashboard__video-status">Embedded YouTube Player</span>
+            <button
+              type="button"
+              className="ss-dashboard__video-close"
+              onClick={() => setPlaying(false)}
+            >
+              Close video
+            </button>
+          </div>
+          {playerStatus === 'loading' ? (
+            <p className="ss-dashboard__video-loading" role="status" aria-live="polite">
+              Loading YouTube player...
+            </p>
+          ) : null}
+          {playerStatus === 'error' ? (
+            <div className="ss-dashboard__video-error" role="alert">
+              <p>{errorMessage}</p>
+              <div className="ss-dashboard__video-error-actions">
+                <button
+                  type="button"
+                  className="ss-dashboard__video-retry"
+                  onClick={() => setRetryCount((prev) => prev + 1)}
+                >
+                  Retry
+                </button>
+                {watchUrl ? (
+                  <a
+                    href={watchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ss-dashboard__video-watch"
+                  >
+                    Watch on YouTube
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+          <div
+            ref={hostRef}
+            className={`ss-dashboard__video-frame${
+              playerStatus === 'error' ? ' ss-dashboard__video-frame--hidden' : ''
+            }`}
+          />
+        </div>
+      )}
+
+      <p className="ss-dashboard__video-caption">
+        {video.title}
+        {video.channelName ? ` · ${video.channelName}` : ''}
+      </p>
     </div>
   );
 }
@@ -185,7 +382,7 @@ export function DashboardPage() {
         {activeAvailable && activeCourse ? (
           <aside className="ss-dashboard__up-next" aria-label="Up next in your course">
             <span className="ss-dashboard__up-next-eyebrow">
-              {activeComplete ? 'All Topics Completed' : 'Up Next'}
+              {activeComplete ? 'Course Review Video' : 'Up Next'}
             </span>
             <p className="ss-dashboard__up-next-title">
               {activeCourse.continueLearning?.type === 'topic'
@@ -195,6 +392,9 @@ export function DashboardPage() {
             <p className="ss-dashboard__up-next-meta">
               {activeCourse.title} · {completedRequired} of {totalRequired} required topics
             </p>
+
+            <UpNextYouTubeCard video={activeCourse.upNextVideo} />
+
             <div
               className="ss-dashboard__up-next-bar"
               role="progressbar"

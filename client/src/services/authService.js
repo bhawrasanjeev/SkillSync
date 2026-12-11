@@ -16,6 +16,10 @@ export const authService = {
     return apiPost('/auth/login', { email, password });
   },
 
+  googleAuth({ idToken }) {
+    return apiPost('/auth/google', { idToken });
+  },
+
   logout() {
     return apiPost('/auth/logout');
   },

@@ -1,0 +1,320 @@
+.ss-step-card {
+  position: relative;
+  min-width: 0;
+  border-radius: 16px;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.ss-step-card:hover {
+  transform: translateY(-2px);
+}
+
+.ss-step-card--compact {
+  flex: 1 1 0;
+  max-width: 196px;
+  min-height: 152px;
+}
+
+.ss-step-card--wide {
+  flex: 1 1 0;
+  max-width: 300px;
+  min-height: 136px;
+}
+
+.ss-step-card--completed {
+  background-color: #FFFFFF;
+  border: 1.5px solid #B9D0BD;
+  box-shadow: 0 8px 22px rgba(12, 59, 46, 0.07);
+}
+
+.ss-step-card--completed:hover {
+  box-shadow: 0 12px 28px rgba(12, 59, 46, 0.11);
+}
+
+.ss-step-card--continue {
+  background-color: #FFFFFF;
+  border: 2px solid var(--amber);
+  box-shadow:
+    0 0 0 6px rgba(255, 186, 0, 0.16),
+    0 20px 44px rgba(255, 186, 0, 0.26);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ss-step-card--continue {
+    animation: ssCardPulse 3.2s ease-in-out infinite;
+  }
+
+  @keyframes ssCardPulse {
+    0%, 100% {
+      box-shadow:
+        0 0 0 6px rgba(255, 186, 0, 0.16),
+        0 20px 44px rgba(255, 186, 0, 0.24);
+    }
+    50% {
+      box-shadow:
+        0 0 0 9px rgba(255, 186, 0, 0.22),
+        0 22px 48px rgba(255, 186, 0, 0.34);
+    }
+  }
+}
+
+.ss-step-card--pending {
+  background-color: rgba(255, 255, 255, 0.62);
+  border: 1.5px solid #DAD8CC;
+}
+
+.ss-step-card--pending:hover {
+  background-color: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 8px 20px rgba(12, 59, 46, 0.06);
+}
+
+.ss-step-card--selected {
+  outline: 2px solid var(--deep);
+  outline-offset: 3px;
+}
+
+.ss-step-card__select {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  border-radius: 15px;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  display: flex;
+}
+
+.ss-step-card--compact .ss-step-card__select {
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 16px 18px;
+}
+
+.ss-step-card--continue.ss-step-card--compact .ss-step-card__select {
+  padding-top: 26px;
+  padding-bottom: 24px;
+}
+
+.ss-step-card--wide .ss-step-card__select {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 40px 18px 18px;
+}
+
+.ss-step-card--continue.ss-step-card--wide .ss-step-card__select {
+  padding-top: 26px;
+  padding-bottom: 26px;
+}
+
+.ss-step-card__select:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 3px;
+}
+
+.ss-step-card__active-tag {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--amber-ink);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ss-step-card__check-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background-color: var(--deep);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ss-step-card__mark-btn {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #BDBFB2;
+  background-color: rgba(255, 255, 255, 0.85);
+  color: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: border-color 140ms ease, color 140ms ease, background-color 140ms ease;
+}
+
+.ss-step-card__mark-btn:hover:not(:disabled) {
+  border-color: var(--sage-ink);
+  color: var(--sage-ink);
+  background-color: var(--sage-soft);
+}
+
+.ss-step-card__mark-btn:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+  color: var(--sage-ink);
+}
+
+.ss-step-card__mark-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.ss-step-card__pending-dot {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #BDBFB2;
+  background-color: rgba(255, 255, 255, 0.5);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.ss-step-card__icon-tile {
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.ss-step-card--compact .ss-step-card__icon-tile {
+  width: 44px;
+  height: 44px;
+}
+
+.ss-step-card--wide .ss-step-card__icon-tile {
+  width: 56px;
+  height: 56px;
+}
+
+.ss-step-card--completed .ss-step-card__icon-tile {
+  background-color: var(--sage-soft);
+  color: var(--sage-ink);
+}
+
+.ss-step-card--continue .ss-step-card__icon-tile {
+  background-color: var(--amber-soft);
+  color: var(--amber-ink);
+}
+
+.ss-step-card--pending .ss-step-card__icon-tile {
+  background-color: #ECEAE0;
+  color: #6B766F;
+}
+
+.ss-step-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ss-step-card__eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ss-step-card__title {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.ss-step-card--compact .ss-step-card__title {
+  font-size: 16px;
+}
+
+.ss-step-card--wide .ss-step-card__title {
+  font-size: 18px;
+}
+
+.ss-step-card--pending .ss-step-card__title {
+  color: var(--muted);
+}
+
+.ss-step-card__meta {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.ss-step-card__status-text {
+  color: var(--sage-ink);
+  font-weight: 600;
+}
+
+.ss-step-card__learn-wrap {
+  position: absolute;
+  bottom: -19px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  z-index: 4;
+}
+
+.ss-step-card__arc {
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.ss-step-card__learn-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background-color: var(--amber);
+  color: var(--deep);
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgba(255, 186, 0, 0.4);
+  transition: background-color 140ms ease, transform 140ms ease;
+}
+
+.ss-step-card__learn-pill:hover {
+  background-color: #E5A700;
+  transform: translateY(-1px);
+}
+
+.ss-step-card__learn-pill:focus-visible {
+  outline: 2px solid var(--deep);
+  outline-offset: 2px;
+}

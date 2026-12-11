@@ -1,6 +1,9 @@
 import { ObjectId } from 'mongodb';
 import { AppError } from '../middleware/errorHandler.js';
-import { evaluateCareersCatalog } from './publicationEligibilityService.js';
+import {
+  evaluateCareersCatalog,
+  resolveEligibleTopicVideoPreviews,
+} from './publicationEligibilityService.js';
 import {
   calculateRoadmapProgress,
   getAuthorizedTopicIdsForStudent,
@@ -37,6 +40,7 @@ export function createRoadmapService({
   discoveryRepo,
   enrollmentRepo,
   topicProgressRepo,
+  resourceRepo = null,
   getNow = () => new Date(),
 }) {
   return {
@@ -80,6 +84,12 @@ export function createRoadmapService({
       const isEnrolled = authScope.activeEligibleCareerIds.has(String(career._id));
       const { roadmap, topicsById } = evaluation;
 
+      const videoPreviewByTopicId = await resolveEligibleTopicVideoPreviews({
+        resourceRepo,
+        topicIds: [...new Set(roadmap.nodes.map((node) => node.topicId))],
+        now,
+      });
+
       const sortedNodes = [...roadmap.nodes]
         .sort((a, b) => a.displayOrder - b.displayOrder)
         .map((node) => {
@@ -96,6 +106,7 @@ export function createRoadmapService({
             groupLabel: node.groupLabel ?? null,
             x: node.x ?? null,
             y: node.y ?? null,
+            videoPreview: videoPreviewByTopicId.get(node.topicId) || null,
             completed: completedSet.has(node.topicId),
             canMutateProgress: isEnrolled || authScope.authorizedTopicIds.has(node.topicId),
           };

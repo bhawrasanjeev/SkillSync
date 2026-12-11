@@ -131,11 +131,13 @@ export async function startServer({
     enrollmentRepo,
     discoveryRepo,
     topicProgressRepo,
+    resourceRepo,
   });
   const roadmapService = buildRoadmapService({
     discoveryRepo,
     enrollmentRepo,
     topicProgressRepo,
+    resourceRepo,
   });
   const progressService = buildProgressService({
     topicProgressRepo,

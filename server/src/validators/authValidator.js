@@ -3,8 +3,9 @@ import { AppError } from '../middleware/errorHandler.js';
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const SIGNUP_ALLOWED_KEYS = new Set(['name', 'email', 'password']);
 const LOGIN_ALLOWED_KEYS = new Set(['email', 'password']);
+const GOOGLE_AUTH_ALLOWED_KEYS = new Set(['idToken']);
 
-export const MIN_PASSWORD_LENGTH = 15;
+export const MIN_PASSWORD_LENGTH = 6;
 export const MAX_PASSWORD_LENGTH = 128;
 
 /**
@@ -89,4 +90,18 @@ export function validateLoginBody(body) {
   }
 
   return { normalizedEmail: email, password };
+}
+
+/**
+ * Validate Firebase Google OAuth login/signup request body strictly.
+ */
+export function validateGoogleAuthBody(body) {
+  assertPlainObjectWithAllowedKeys(body, GOOGLE_AUTH_ALLOWED_KEYS);
+
+  const idToken = typeof body.idToken === 'string' ? body.idToken.trim() : '';
+  if (idToken.length < 20 || idToken.length > 8192) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'Valid Google authentication token is required');
+  }
+
+  return { idToken };
 }

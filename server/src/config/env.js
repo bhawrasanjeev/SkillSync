@@ -86,6 +86,11 @@ export function loadConfig(envSource = process.env) {
     errors.push('CLOUDINARY_TIMEOUT_MS must be an integer between 1000 and 30000.');
   }
 
+  const firebaseProjectId =
+    typeof envSource.FIREBASE_PROJECT_ID === 'string'
+      ? envSource.FIREBASE_PROJECT_ID.trim()
+      : '';
+
   if (errors.length > 0) {
     throw new Error(`Invalid server configuration: ${errors.join(' ')}`);
   }
@@ -104,5 +109,6 @@ export function loadConfig(envSource = process.env) {
     cloudinaryApiSecret,
     cloudinaryEnv: rawCloudinaryEnv,
     cloudinaryTimeoutMs,
+    firebaseProjectId,
   });
 }

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Button } from '../../components/Button/Button.jsx';
+import { BeforeYouStart } from '../../components/BeforeYouStart/BeforeYouStart.jsx';
 import { ConfirmDialog } from '../../components/ConfirmDialog/ConfirmDialog.jsx';
-import { RoadmapGraph } from '../../components/RoadmapGraph/RoadmapGraph.jsx';
+import { RoadmapHero } from '../../components/RoadmapHero/RoadmapHero.jsx';
+import { RoadmapLegend } from '../../components/RoadmapLegend/RoadmapLegend.jsx';
 import { RoadmapList } from '../../components/RoadmapList/RoadmapList.jsx';
+import { RoadmapMap } from '../../components/RoadmapMap/RoadmapMap.jsx';
 import { StateMessage } from '../../components/StateMessage/StateMessage.jsx';
-import { TopicInspector } from '../../components/TopicInspector/TopicInspector.jsx';
+import { StepDetailPanel } from '../../components/StepDetailPanel/StepDetailPanel.jsx';
+import { ViewToggle } from '../../components/ViewToggle/ViewToggle.jsx';
 import { useAuth } from '../../hooks/useAuth.js';
 import { enrollInCareer } from '../../services/enrollmentService.js';
 import {
@@ -13,9 +16,19 @@ import {
   markTopicCompleted,
   unmarkTopicCompleted,
 } from '../../services/progressService.js';
-import { formatCountLabel, formatEstimatedEffort } from '../../utils/discoveryDisplay.js';
 import { isValidNodeIdentifier } from '../../utils/roadmapLayout.js';
 import './RoadmapPage.css';
+
+const VIEW_STORAGE_KEY = 'skillsync:roadmap-view-mode';
+
+function readStoredViewMode() {
+  try {
+    const saved = window.localStorage.getItem(VIEW_STORAGE_KEY);
+    return saved === 'list' || saved === 'graph' ? saved : 'graph';
+  } catch {
+    return 'graph';
+  }
+}
 
 /**
  * Interactive student career roadmap page with SVG graph, accessible list view, and shared completion controls.
@@ -33,8 +46,12 @@ export function RoadmapPage() {
   const [loadError, setLoadError] = useState(null);
 
   const [selectedNodeId, setSelectedNodeId] = useState(null);
-  const [viewMode, setViewMode] = useState('graph');
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [viewMode, setViewMode] = useState(readStoredViewMode);
+  const [isMobileViewport, setIsMobileViewport] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 767px)').matches
+      : false,
+  );
 
   const [mutatingTopicId, setMutatingTopicId] = useState(null);
   const [enrolling, setEnrolling] = useState(false);
@@ -106,6 +123,32 @@ export function RoadmapPage() {
     },
     [careerSlug, refreshSession],
   );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const mq = window.matchMedia('(max-width: 767px)');
+    const handleMediaChange = (event) => setIsMobileViewport(event.matches);
+    setIsMobileViewport(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', handleMediaChange);
+      return () => mq.removeEventListener('change', handleMediaChange);
+    }
+    mq.addListener(handleMediaChange);
+    return () => mq.removeListener(handleMediaChange);
+  }, []);
+
+  const handleChangeViewMode = useCallback((nextMode) => {
+    setViewMode(nextMode);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, nextMode);
+    } catch {
+      // Ignore storage quota or private-browsing blocks
+    }
+  }, []);
+
+  const effectiveViewMode = isMobileViewport ? 'list' : viewMode;
 
   useEffect(() => {
     activeSlugRef.current = careerSlug;
@@ -369,209 +412,42 @@ export function RoadmapPage() {
 
       {status === 'success' && career && nodes.length > 0 ? (
         <>
-          <header className="ss-roadmap-hero">
-            <div className="ss-roadmap-hero__top">
-              <div className="ss-roadmap-hero__copy">
-                <div className="ss-roadmap-hero__badges">
-                  <span className="ss-roadmap-hero__category">{career.category.name}</span>
-                  <span
-                    className={`ss-roadmap-hero__enrollment ${
-                      enrollment?.enrolled
-                        ? 'ss-roadmap-hero__enrollment--enrolled'
-                        : 'ss-roadmap-hero__enrollment--browsing'
-                    }`}
-                  >
-                    {enrollment?.enrolled ? 'Enrolled' : 'Browsing mode'}
-                  </span>
-                  <span className="ss-roadmap-hero__version">v{roadmapPayload.roadmap.version}</span>
-                </div>
-                <h1 className="ss-roadmap-hero__title">{career.title} Roadmap</h1>
-                <p className="ss-roadmap-hero__description">{career.description}</p>
-              </div>
+          <RoadmapHero
+            career={career}
+            version={roadmapPayload.roadmap.version}
+            enrollment={enrollment}
+            progress={progress}
+            continueLearning={continueLearning}
+            enrolling={enrolling}
+            onEnrollCareer={() => handleEnrollCareer({ replaceExisting: false })}
+            onJumpToNext={handleJumpToNext}
+          />
 
-              <div className="ss-roadmap-hero__actions">
-                {!enrollment?.enrolled ? (
-                  <Button variant="primary" loading={enrolling} onClick={handleEnrollCareer}>
-                    Enroll in Career
-                  </Button>
-                ) : null}
-                <Link to={`/careers/${career.slug}`} className="ss-roadmap-hero__overview-link">
-                  Career Overview
-                </Link>
-                <Link to={`/interview/${career.slug}`} className="ss-roadmap-hero__overview-link">
-                  Interview Preparation
-                </Link>
-              </div>
-            </div>
-
-            <div className="ss-roadmap-hero__metrics">
-              <div className="ss-roadmap-hero__stat">
-                <span className="ss-roadmap-hero__stat-label">Required Scope</span>
-                <span className="ss-roadmap-hero__stat-value">
-                  {formatCountLabel(career.requiredTopicCount, 'canonical topic', 'canonical topics')}
-                </span>
-              </div>
-              <div className="ss-roadmap-hero__stat">
-                <span className="ss-roadmap-hero__stat-label">Estimated Effort</span>
-                <span className="ss-roadmap-hero__stat-value">
-                  {formatEstimatedEffort(career.estimatedHours, career.estimatedMinutes)}
-                </span>
-              </div>
-              <div className="ss-roadmap-hero__stat ss-roadmap-hero__stat--progress">
-                <div className="ss-roadmap-hero__progress-head">
-                  <span className="ss-roadmap-hero__stat-label">Completion Progress</span>
-                  <span className="ss-roadmap-hero__stat-value">
-                    {progress.completedRequired} of {progress.totalRequired} ({progress.percentage}%)
-                  </span>
-                </div>
-                <div
-                  className="ss-roadmap-hero__progress-track"
-                  role="progressbar"
-                  aria-valuenow={progress.percentage}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                  aria-label={`${career.title} roadmap completion progress`}
-                >
-                  <div
-                    className="ss-roadmap-hero__progress-fill"
-                    style={{ width: `${progress.percentage}%` }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="ss-roadmap-hero__continue-bar">
-              {continueLearning?.type === 'topic' ? (
-                <>
-                  <p className="ss-roadmap-hero__continue-text">
-                    <strong>Continue Learning:</strong> {continueLearning.title}
-                  </p>
-                  <Button variant="secondary" size="sm" onClick={handleJumpToNext}>
-                    Focus Next Topic
-                  </Button>
-                </>
-              ) : (
-                <p className="ss-roadmap-hero__continue-text">
-                  <strong>All required topics completed</strong> — review any topic below or return
-                  to your dashboard.
-                </p>
-              )}
-            </div>
-          </header>
-
-          {career.onboarding ? (
-            <section className="ss-roadmap-onboarding" aria-label="Before You Start onboarding">
-              <button
-                type="button"
-                className="ss-roadmap-onboarding__toggle"
-                aria-expanded={onboardingOpen}
-                aria-controls="roadmap-onboarding-panel"
-                onClick={() => setOnboardingOpen((prev) => !prev)}
-              >
-                <span>Before You Start — Prerequisites, Tools & How to Follow</span>
-                <span aria-hidden="true">{onboardingOpen ? 'Hide' : 'Show'}</span>
-              </button>
-
-              {onboardingOpen ? (
-                <div id="roadmap-onboarding-panel" className="ss-roadmap-onboarding__panel">
-                  <div className="ss-roadmap-onboarding__col">
-                    <h3>Prerequisites</h3>
-                    <ul>
-                      {career.onboarding.prerequisites.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="ss-roadmap-onboarding__col">
-                    <h3>Required Tools</h3>
-                    <ul>
-                      {career.onboarding.requiredTools.map((tool) => (
-                        <li key={tool}>{tool}</li>
-                      ))}
-                    </ul>
-                  </div>
-                  <div className="ss-roadmap-onboarding__col ss-roadmap-onboarding__col--full">
-                    <h3>How to Follow This Roadmap</h3>
-                    <p>{career.onboarding.howToFollow}</p>
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          ) : null}
+          <BeforeYouStart onboarding={career.onboarding} />
 
           <div className="ss-roadmap-toolbar">
-            <ul className="ss-roadmap-legend" aria-label="Node status legend">
-              <li>
-                <span className="ss-legend-swatch ss-legend-swatch--completed" aria-hidden="true" />
-                <span>Completed</span>
-              </li>
-              <li>
-                <span className="ss-legend-swatch ss-legend-swatch--continue" aria-hidden="true" />
-                <span>Continue Next</span>
-              </li>
-              <li>
-                <span className="ss-legend-swatch ss-legend-swatch--pending" aria-hidden="true" />
-                <span>Not completed</span>
-              </li>
-              <li>
-                <span className="ss-legend-swatch ss-legend-swatch--selected" aria-hidden="true" />
-                <span>Selected</span>
-              </li>
-            </ul>
-
-            <div className="ss-roadmap-view-toggle" role="group" aria-label="Roadmap layout view">
-              <button
-                type="button"
-                aria-pressed={viewMode === 'graph'}
-                className={`ss-view-toggle__btn${
-                  viewMode === 'graph' ? ' ss-view-toggle__btn--active' : ''
-                }`}
-                onClick={() => setViewMode('graph')}
-              >
-                Graphical view
-              </button>
-              <button
-                type="button"
-                aria-pressed={viewMode === 'list'}
-                className={`ss-view-toggle__btn${
-                  viewMode === 'list' ? ' ss-view-toggle__btn--active' : ''
-                }`}
-                onClick={() => setViewMode('list')}
-              >
-                Sequential list
-              </button>
-            </div>
+            <RoadmapLegend />
+            <ViewToggle viewMode={viewMode} onChangeViewMode={handleChangeViewMode} />
           </div>
 
           <div className="ss-roadmap-workspace">
             <section className="ss-roadmap-workspace__main" aria-label="Roadmap topics">
-              <div className="ss-roadmap-desktop-view">
-                {viewMode === 'graph' ? (
-                  <RoadmapGraph
-                    nodes={nodes}
-                    edges={edges}
-                    selectedNodeId={selectedNodeId}
-                    continueLearningNodeId={
-                      continueLearning?.type === 'topic' ? continueLearning.nodeId : null
-                    }
-                    onSelectNode={handleSelectNode}
-                    registerNodeRef={registerNodeRef}
-                  />
-                ) : (
-                  <RoadmapList
-                    nodes={nodes}
-                    edges={edges}
-                    selectedNodeId={selectedNodeId}
-                    continueLearningNodeId={
-                      continueLearning?.type === 'topic' ? continueLearning.nodeId : null
-                    }
-                    onSelectNode={handleSelectNode}
-                    registerNodeRef={registerNodeRef}
-                  />
-                )}
-              </div>
-
-              <div className="ss-roadmap-mobile-view">
+              {effectiveViewMode === 'graph' ? (
+                <RoadmapMap
+                  nodes={nodes}
+                  edges={edges}
+                  careerSlug={career.slug}
+                  careerTitle={career.title}
+                  selectedNodeId={selectedNodeId}
+                  continueLearningNodeId={
+                    continueLearning?.type === 'topic' ? continueLearning.nodeId : null
+                  }
+                  mutatingTopicId={mutatingTopicId}
+                  onSelectNode={handleSelectNode}
+                  onToggleCompletion={handleToggleCompletion}
+                  registerNodeRef={registerNodeRef}
+                />
+              ) : (
                 <RoadmapList
                   nodes={nodes}
                   edges={edges}
@@ -579,14 +455,16 @@ export function RoadmapPage() {
                   continueLearningNodeId={
                     continueLearning?.type === 'topic' ? continueLearning.nodeId : null
                   }
+                  mutatingTopicId={mutatingTopicId}
                   onSelectNode={handleSelectNode}
+                  onToggleCompletion={handleToggleCompletion}
                   registerNodeRef={registerNodeRef}
                 />
-              </div>
+              )}
             </section>
 
             <div className="ss-roadmap-workspace__aside">
-              <TopicInspector
+              <StepDetailPanel
                 node={selectedNode}
                 allNodes={nodes}
                 edges={edges}

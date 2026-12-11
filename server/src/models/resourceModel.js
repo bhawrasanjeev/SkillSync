@@ -254,6 +254,21 @@ export function createResourceRepository(db) {
         .toArray();
     },
 
+    async listPublishedVideosByTopicIds(topicIds) {
+      if (!Array.isArray(topicIds) || topicIds.length === 0) {
+        return [];
+      }
+      return resources
+        .find({
+          topicId: { $in: topicIds },
+          type: 'video',
+          published: true,
+          isFree: true,
+        })
+        .sort({ sortOrder: 1, createdAt: 1, _id: 1 })
+        .toArray();
+    },
+
     async listAllForSummary() {
       return resources
         .find(
