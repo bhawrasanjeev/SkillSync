@@ -22,7 +22,7 @@ Architecture:
   - `NODE_ENV=production`
   - `NODE_VERSION=24.23.0`
   - `TRUST_PROXY=1` *(trusts strictly Render's ingress LB hop; prevents `X-Forwarded-For` spoofing and keeps `express-rate-limit` happy)*
-  - `CLIENT_ORIGIN=https://<your-vercel-app>.vercel.app` *(exact origin, no trailing slash)*
+  - `CLIENT_ORIGIN=https://skill-sync-iota-steel.vercel.app` *(exact Vercel production origin, no trailing slash)*
   - `MONGODB_URI=<your-atlas-srv-uri>`
   - `DB_CONNECT_TIMEOUT_MS=15000`
   - `SESSION_COOKIE_NAME=skillsync_session`
@@ -35,7 +35,7 @@ Architecture:
 - Do **not** set `PORT` manually; Render injects `PORT` automatically.
 
 ## 3. Frontend on Vercel Free/Hobby (`client/`)
-1. Replace `https://YOUR-RENDER-SERVICE.onrender.com` in `client/vercel.json` with your actual Render backend URL (and commit/push once you approve).
+1. `client/vercel.json` is configured with `https://skillsync-yeh6.onrender.com` as the `/api/:path*` rewrite target for `https://skill-sync-iota-steel.vercel.app`.
 2. Import the GitHub repo in Vercel with **Root Directory:** `client` (`Framework Preset: Vite`).
 3. Add all 6 Vite environment variables in Vercel Project Settings (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`).
 4. `client/vercel.json` handles:
@@ -44,7 +44,7 @@ Architecture:
    - Required `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Referrer-Policy: strict-origin-when-cross-origin`, and narrow `Content-Security-Policy` for YouTube + Firebase Google Sign-In.
 
 ## 4. Firebase Console
-- Open **Authentication → Settings → Authorized domains** and add `<your-vercel-app>.vercel.app`.
+- Open **Authentication → Settings → Authorized domains** and add `skill-sync-iota-steel.vercel.app`.
 - Client Google popup uses `inMemoryPersistence` + immediate Firebase `signOut()` after ID token extraction so SkillSync's `HttpOnly` cookie stays the single source of session state.
 
 ## 5. Content-Only Transfer & Admin Creation (No PII Migrated)
