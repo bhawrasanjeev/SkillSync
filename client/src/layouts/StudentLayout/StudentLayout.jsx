@@ -20,7 +20,10 @@ export function StudentLayout() {
       <footer className="ss-student-layout__footer">
         <div className="ss-student-layout__container">
           <p className="ss-student-layout__footer-text">
-            SkillSync · Free, curated learning paths for IT careers
+            Designed & Developed by Sanjeev Bhawra <br />
+            B.Tech CSE | Roll No. 24303378 <br />
+            Sardar Beant Singh State University, Gurdaspur, Punjab <br />
+            © 2026 SkillSync · An Academic Initiative
           </p>
         </div>
       </footer>
